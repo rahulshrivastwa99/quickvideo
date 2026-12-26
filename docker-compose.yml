@@ -1,0 +1,18 @@
+# Database and queue for your own computer. The passwords here are for local use only.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: quickvideo
+      POSTGRES_PASSWORD: quickvideo_local
+      POSTGRES_DB: quickvideo
+    ports: ['127.0.0.1:5432:5432']
+    volumes: ['pg:/var/lib/postgresql/data']
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --maxmemory-policy noeviction
+    ports: ['127.0.0.1:6379:6379']
+    volumes: ['redis:/data']
+volumes:
+  pg:
+  redis:
