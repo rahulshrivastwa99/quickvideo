@@ -13,7 +13,8 @@
     "worker": "node src/worker.js",
     "dev": "node scripts/dev.js",
     "reel": "node scripts/reel.js",
-    "test": "node --test --test-concurrency=1 test/",
+    "flow": "node scripts/flow.js",
+    "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
     "typecheck": "tsc -p jsconfig.json"
   },
   "dependencies": {
@@ -23,6 +24,7 @@
     "@fastify/cors": "^11.4.3",
     "@fastify/helmet": "^13.2.1",
     "@fastify/rate-limit": "^11.3.1",
+    "@fastify/static": "^11.0.0",
     "@fontsource/baloo-2": "^6.0.0",
     "@fontsource/mukta": "^6.0.0",
     "@fontsource/rozha-one": "^6.0.0",

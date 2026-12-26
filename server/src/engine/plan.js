@@ -68,6 +68,16 @@ export function spreadScript(script, speech) {
   return out;
 }
 
+/** Words for the captions, after any change the shopkeeper made. */
+export function captionWords(transcript, text) {
+  const { words, speech } = transcript;
+  if (text === undefined || text === transcript.text)
+    return words.length ? words : spreadScript(transcript.text, speech);
+  const parts = text.split(/\s+/).filter(Boolean);
+  if (parts.length === words.length) return words.map((w, i) => ({ ...w, t: parts[i] }));
+  return spreadScript(text, words.length ? speechFromWords(words) : speech);
+}
+
 /** Move words from clip time to reel time. @param {Word[]} words @param {[number, number][]} cuts */
 export function remap(words, cuts) {
   const out = [];
@@ -199,12 +209,12 @@ export function makeScenes(lines, length, f, photoCount) {
   // Each scene arrives just before its words. Very short ones are folded into the one before.
   const out = [];
   scenes.forEach((s, i) => {
-    const start = i ? Math.max(0, s.start - 0.3) : 0;
+    const start = i ? frame(Math.max(0, s.start - 0.3)) : 0;
     if (out.length && s.type !== 'end' && (scenes[i + 1]?.start ?? length) - 0.3 - start < 1)
       return;
     out.push({ ...s, start });
   });
-  const total = Math.max(length + 0.5, endStart + END);
+  const total = frame(Math.max(length + 0.5, endStart + END));
   out.forEach((s, i) => (s.end = out[i + 1]?.start ?? total));
-  return { scenes: out, total: frame(total) };
+  return { scenes: out, total };
 }

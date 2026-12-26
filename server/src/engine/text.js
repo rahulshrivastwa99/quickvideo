@@ -56,6 +56,16 @@ const MUL = new Map(
     ['lakh', 100000],
   ]).map(([w, n]) => [norm(w), n]),
 );
+// Half and quarter words: ढाई हज़ार is 2,500 and साढ़े तीन सौ is 350.
+const FIXED = new Map([
+  [norm('ढाई'), 2.5],
+  [norm('डेढ़'), 1.5],
+]);
+const SHIFT = new Map([
+  [norm('साढ़े'), 0.5],
+  [norm('सवा'), 0.25],
+  [norm('पौने'), -0.25],
+]);
 const RUPEE = new Set(['रुपये', 'रुपए', 'रुपया', 'रूपये', 'रूपए', 'rupees', 'rupee', 'rs', '₹'].map(norm));
 const PRICE = new Set(
   ['दाम', 'कीमत', 'क़ीमत', 'price', 'प्राइस', 'रेट', 'rate', 'सिर्फ', 'केवल', 'only', 'मात्र'].map(norm),
@@ -71,8 +81,18 @@ export function findPrice(text) {
     let total = 0;
     let part = 0;
     let any = false;
+    let shift = 0;
     for (; j < w.length; j++) {
-      const n = /^\d+$/.test(w[j]) ? Number(w[j]) : NUM.get(w[j]);
+      if (!any && !shift && SHIFT.has(w[j])) {
+        shift = SHIFT.get(w[j]) ?? 0;
+        if (MUL.has(w[j + 1])) {
+          part = 1 + shift;
+          any = true;
+        }
+        continue;
+      }
+      const said = /^\d+$/.test(w[j]) ? Number(w[j]) : (NUM.get(w[j]) ?? FIXED.get(w[j]));
+      const n = said === undefined || any ? said : said + shift;
       const m = MUL.get(w[j]);
       if (n !== undefined) {
         part += n;
@@ -90,7 +110,7 @@ export function findPrice(text) {
     const value = total + part;
     const near = RUPEE.has(w[j]) || w[i - 1] === '₹' || RUPEE.has(w[i - 1]);
     const hint = w.slice(Math.max(0, i - 3), i).some((x) => PRICE.has(x));
-    if (value >= 5 && value < 1e7 && (near || (hint && value >= 10))) {
+    if (value >= 5 && value < 1e7 && Number.isInteger(value) && (near || (hint && value >= 10))) {
       const score = (near ? 2 : 0) + (hint ? 1 : 0);
       if (!best || score >= best.score) best = { value, score };
     }
