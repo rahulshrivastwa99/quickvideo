@@ -405,8 +405,8 @@ function scene(R) {
       const c = el('div', 'full');
       $('#cards').appendChild(c);
       const list = s.photos;
-      const h = [600, 420, 900];
-      const tops = list.length === 2 ? [0, 760] : [0, 600, 1020];
+      const h = [520, 400, 1000];
+      const tops = list.length === 2 ? [0, 760] : [0, 520, 920];
       const hs = list.length === 2 ? [760, 1160] : h;
       list.forEach((n, k) => {
         const b = el(
@@ -414,7 +414,7 @@ function scene(R) {
           'abs',
           `left:0;width:1080px;top:${tops[k]}px;height:${hs[k]}px;background:${T.bands[list.length === 2 && k ? 2 : k]};overflow:hidden`,
         );
-        const room = list.length === 2 ? [520, 540][k] : 372;
+        const room = list.length === 2 ? [520, 540][k] : 340;
         const p = photo(n, 190, k === 0 ? hs[0] - room - 24 : 24, 700, room);
         b.appendChild(p);
         c.appendChild(b);
