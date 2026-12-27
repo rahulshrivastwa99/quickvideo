@@ -54,7 +54,7 @@ function Compare() {
 
 export const Home = ({ demo }) => (
   <>
-    <section className="hero">
+    <section className="hero" id="home">
       <h1>
         You talk.<br />
         Your reel is <mark>ready</mark>.
@@ -107,7 +107,7 @@ export const Home = ({ demo }) => (
       <div className="wrap">
         <h2>1 credit makes 1 reel.</h2>
         <Packs />
-        <p className="sub">If a reel fails, the credit comes back by itself. <a href="#/refunds">Refund policy</a></p>
+        <p className="sub">If a reel fails, the credit comes back by itself. <a href="#page-refunds">Refund policy</a></p>
       </div>
     </section>
     <section className="wrap faq">

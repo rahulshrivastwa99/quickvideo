@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { EMAIL, INSTAGRAM } from './config.js';
 
 export const Logo = () => (
-  <a className="logo" href="#/">
+  <a className="logo" href="#home">
     <img src="./icon.png" alt="" width="34" height="34" />
     Quick Video
   </a>
@@ -10,20 +10,20 @@ export const Logo = () => (
 export const Nav = () => (
   <header className="nav">
     <Logo />
-    <a className="btn small" href="#/app">
+    <a className="btn small" href="#page-app">
       Sign in
     </a>
   </header>
 );
 export const Buttons = ({ first = 'Make your video' }) => (
   <div className="row">
-    <a className="btn dark" href="#/app">
+    <a className="btn dark" href="#page-app">
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
         <path d="M3 1.5v13l11-6.5z" fill="#FFC21A" />
       </svg>
       {first}
     </a>
-    <a className="btn line" href="#/credits">
+    <a className="btn line" href="#page-credits">
       Buy credits
     </a>
   </div>
@@ -62,17 +62,17 @@ export const Footer = () => (
     <div className="wrap foot">
       <div>
         <Logo />
-        <a className="btn yellow" href="#/app">
+        <a className="btn yellow" href="#page-app">
           Get the Android app
         </a>
       </div>
       <nav aria-label="Footer">
-        <a href="#/app">Get the app</a>
-        <a href="#/credits">Credits</a>
-        <a href="#/privacy">Privacy</a>
-        <a href="#/terms">Terms</a>
-        <a href="#/refunds">Refund and cancellation</a>
-        <a href="#/contact">Contact</a>
+        <a href="#page-app">Get the app</a>
+        <a href="#page-credits">Credits</a>
+        <a href="#page-privacy">Privacy</a>
+        <a href="#page-terms">Terms</a>
+        <a href="#page-refunds">Refund and cancellation</a>
+        <a href="#page-contact">Contact</a>
       </nav>
       {(EMAIL || INSTAGRAM) && (
         <div>

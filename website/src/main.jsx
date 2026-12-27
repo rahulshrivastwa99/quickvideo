@@ -11,15 +11,15 @@ import { Footer, Nav } from './ui.jsx';
 import './style.css';
 
 const PAGES = {
-  '/app': SignIn,
-  '/credits': Credits,
-  '/privacy': Privacy,
-  '/terms': Terms,
-  '/refunds': Refunds,
-  '/contact': Contact,
+  app: SignIn,
+  credits: Credits,
+  privacy: Privacy,
+  terms: Terms,
+  refunds: Refunds,
+  contact: Contact,
 };
-// Pages are "#/name"; plain "#name" stays a jump inside the home page.
-const read = () => (location.hash.startsWith('#/') ? location.hash.slice(1) : '/');
+// Pages are "#page-name"; any other "#name" is a jump inside the home page.
+const read = () => (location.hash.startsWith('#page-') ? location.hash.slice(6) : '');
 
 function App() {
   const [path, setPath] = useState(read);
@@ -29,8 +29,9 @@ function App() {
     return () => removeEventListener('hashchange', go);
   }, []);
   useEffect(() => {
-    if (location.hash.startsWith('#/')) scrollTo(0, 0);
-    else if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    const jump = !path && document.getElementById(location.hash.slice(1));
+    if (jump) jump.scrollIntoView();
+    else scrollTo({ top: 0, behavior: 'instant' });
   }, [path]);
   const Inner = PAGES[path];
   return (

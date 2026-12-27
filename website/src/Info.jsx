@@ -8,7 +8,7 @@ export const Packs = () => (
         <strong>{p.price ? `₹${p.price.toLocaleString('en-IN')}` : 'Free'}</strong>
         <p>{p.reels} {p.reels === 1 ? 'reel' : 'reels'}</p>
         <p className="tiny">{p.price ? `₹${Math.round(p.price / p.reels)} for each reel` : p.note}</p>
-        <a className={`btn ${p.best ? 'dark' : 'line'}`} href="#/app">{p.price ? 'Buy in the app' : 'Start free'}</a>
+        <a className={`btn ${p.best ? 'dark' : 'line'}`} href="#page-app">{p.price ? 'Buy in the app' : 'Start free'}</a>
       </article>
     ))}
   </div>
