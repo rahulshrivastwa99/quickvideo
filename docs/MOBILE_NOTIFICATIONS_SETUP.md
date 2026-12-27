@@ -1,6 +1,6 @@
 # Notifications
 
-Path: worker, Expo push service, Firebase (Android) or Apple (iPhone), phone. Setup steps are in [SETUP_GUIDE.md](SETUP_GUIDE.md), part 3.
+Path: worker, Expo push service, Firebase (Android) or Apple (iPhone), phone. Setup steps are in [SETUP_GUIDE.md](../documentation/SETUP_GUIDE.md), part 4.
 
 - The app asks for permission only after the first reel starts, never at first open.
 - Three messages: check the details, reel ready, reel failed. They carry only the reel's id.
