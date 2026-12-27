@@ -61,6 +61,36 @@ npm run dev
    - **iPhone:** Mac और Xcode चाहिए, फिर `npx expo run:ios --device`। Mac न हो तो हिस्सा 3 का EAS वाला तरीका।
 4. न जुड़े तो Windows Firewall में Node.js को अनुमति दीजिए।
 
+### APK खुद बनाना (बिना Android Studio के)
+
+```bash
+cd mobile
+npm install
+npx eas-cli login
+npx eas-cli init
+npx eas-cli build --platform android --profile preview
+```
+
+बनने पर APK डाउनलोड का लिंक मिलता है। पहली बार keystore पूछे तो "Yes" दबाइए।
+
+### वेबसाइट चलाना, और उससे APK डाउनलोड करवाना
+
+1. सर्वर चालू रखिए (हिस्सा 1 का `npm run dev`)। साइन इन उसी से होता है।
+2. APK की फ़ाइल का नाम `quick-video.apk` रखकर उसे `website/public/download/` में डालिए (`download` फ़ोल्डर न हो तो बना लीजिए)। यह फ़ाइल Git में नहीं जाती।
+3. नए टर्मिनल में:
+
+```bash
+cd website
+npm install
+npm run dev
+```
+
+4. http://localhost:5180 खोलिए। **Sign in** दबाइए, मोबाइल नंबर लिखिए, स्क्रीन पर दिखा टेस्ट कोड डालिए, फिर **Download for Android**।
+5. फ़ोन से खोलने के लिए `npm run dev -- --host` चलाइए और फ़ोन में `http://192.168.1.5:5180` खोलिए (अपने कंप्यूटर का पता लिखिए)।
+6. ऐप की लॉगिन स्क्रीन पर "सर्वर का पता (टेस्ट)" में `http://192.168.1.5:4000` लिखिए।
+
+**इंटरनेट पर डालने के लिए:** `website/.env.example` से `website/.env` बनाइए और `VITE_API_URL` में सर्वर का पता लिखिए। APK कहीं और रखा हो तो `VITE_APK_URL`, और संपर्क के लिए `VITE_CONTACT_EMAIL` भरिए। फिर `npm run build` चलाकर `dist` फ़ोल्डर किसी भी static hosting पर डालिए। सर्वर की `.env` में `CORS_ORIGINS` में वेबसाइट का पता भी जोड़िए (कॉमा लगाकर)।
+
 ## 3. असली ग्राहकों के लिए
 
 हर key **`quick-video/.env`** में जाती है। `.env` को कभी Git में मत डालिए, और keys चैट में मत भेजिए।

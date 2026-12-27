@@ -7,6 +7,7 @@ A shopkeeper talks for 15 seconds, adds a few product photos, and gets a finishe
 | `mobile/` | The app for Android and iOS (Expo, React Native) |
 | `server/` | The API, the queue worker and the reel engine (Node.js) |
 | `admin/` | The super admin panel: customers, features, pricing (React) |
+| `website/` | The public website: demo, prices, sign in, app download (React) |
 | `docs/` | Setup guide (Hindi) and app guides |
 
 **Start here: [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md)**
