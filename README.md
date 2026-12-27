@@ -9,6 +9,7 @@ A shopkeeper talks for 15 seconds, adds a few product photos, and gets a finishe
 | `admin/` | The super admin panel: customers, features, pricing (React) |
 | `website/` | The public website: demo, prices, sign in, app download (React) |
 | `docs/` | Setup guide (Hindi) and app guides |
+| `documentation/` | Pitch deck, videos, workflow PDF, product plan and screenshots |
 
 **Start here: [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md)**
 
