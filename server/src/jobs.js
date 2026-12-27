@@ -7,6 +7,7 @@ import { config } from './config.js';
 import { one, q } from './db.js';
 import { ReelError, makeReel, readClip } from './engine/reel.js';
 import { captionWords } from './engine/plan.js';
+import { spokenLang } from './engine/text.js';
 import { featuresFor } from './features.js';
 import { pushTo } from './providers/push.js';
 import { transcribe } from './providers/stt.js';
@@ -120,7 +121,7 @@ export async function render(job) {
           photos,
           logo: shop.logo_key ? await get(shop.logo_key, 'logo').catch(() => undefined) : undefined,
           template: r.template,
-          lang: user.lang,
+          lang: spokenLang(r.fields.text ?? r.transcript.text, user.lang),
           music: r.music,
           watermark: f.watermark,
           shop: { name: shop.name, place: shop.place, phone: shop.whatsapp.replace('+91', '') },

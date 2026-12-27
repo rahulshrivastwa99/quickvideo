@@ -11,6 +11,8 @@ const fresh = () => ({
   product: '',
   price: '',
   points: ['', '', ''],
+  // The lines to read have their own language, because people sell in Hindi even when the app is in English.
+  speak: 'hi',
   script: '',
   ownScript: false,
   clip: null,

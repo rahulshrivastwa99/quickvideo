@@ -3,7 +3,7 @@ import './env.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-const { findPrice, grounded } = await import('../src/engine/text.js');
+const { findPrice, grounded, spokenLang } = await import('../src/engine/text.js');
 const { captionWords, makeCuts, makeLines, makeScenes, remap, spreadScript } =
   await import('../src/engine/plan.js');
 const { compose } = await import('../src/engine/compose.js');
@@ -30,6 +30,12 @@ test('AI answers need words that were really said', () => {
   assert.equal(grounded('नया स्नीकर', 'ये हमारा नया स्नीकर है'), true);
   assert.equal(grounded('सोने की घड़ी', 'ये हमारा नया स्नीकर है'), false);
   assert.equal(grounded('799', 'दाम 999'), false);
+});
+
+test('words on the reel follow the spoken language', () => {
+  assert.equal(spokenLang('ये हमारा new sneaker है', 'en'), 'hi');
+  assert.equal(spokenLang('This is our new sneaker', 'hi'), 'en');
+  assert.equal(spokenLang('', 'en'), 'en');
 });
 
 test('built-in rules find the product', () => {

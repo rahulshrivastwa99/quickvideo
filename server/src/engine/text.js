@@ -211,6 +211,9 @@ export const saysCall = (t) =>
   ]);
 export const saysPrice = (t) =>
   findPrice(t) !== null || any(t, ['दाम', 'कीमत', 'price', 'प्राइस', 'रेट']);
+/** The words printed on a reel follow the language that was spoken, not the language of the app. */
+export const spokenLang = (text, fallback) =>
+  /[\u0900-\u097f]/.test(text) ? 'hi' : /[a-z]{2}/i.test(text) ? 'en' : fallback;
 /** Does the line contain a word from the phrase? */
 export const mentions = (line, phrase) => {
   const l = new Set(norm(line).split(' '));

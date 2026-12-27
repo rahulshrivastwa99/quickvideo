@@ -9,7 +9,6 @@ import {
   useState,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getLocales } from 'expo-localization';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, hasSession, loadServer, signOut as endSession, whenSignedOut } from './api';
 import { dropDraft, loadDraft } from './draft';
@@ -26,7 +25,7 @@ export function AppProvider({ children, onReady }) {
   const client = useQueryClient();
   const [ready, setReady] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
-  const [lang, setLangState] = useState('hi');
+  const [lang, setLangState] = useState('en');
   const [toast, setToast] = useState(null);
   const [question, setQuestion] = useState(null);
   const t = useCallback((key, vars) => say(lang, key, vars), [lang]);
@@ -64,8 +63,7 @@ export function AppProvider({ children, onReady }) {
         loadServer().catch(() => {}),
         loadDraft(),
       ]);
-      const phoneLang = getLocales()[0]?.languageCode;
-      setLangState(saved || (phoneLang === 'en' ? 'en' : 'hi'));
+      setLangState(saved === 'hi' ? 'hi' : 'en');
       setSignedIn(session);
       setReady(true);
       onReady?.();
@@ -97,7 +95,6 @@ export function AppProvider({ children, onReady }) {
       setLang: (l) => {
         setLangState(l);
         AsyncStorage.setItem('lang', l).catch(() => {});
-        if (signedIn) api('PATCH', '/v1/me', { lang: l }).catch(() => {});
       },
     }),
     [ready, signedIn, lang, t, show, oops, ask, toast, question, forget],

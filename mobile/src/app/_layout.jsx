@@ -9,10 +9,10 @@ import { Baloo2_800ExtraBold } from '@expo-google-fonts/baloo-2/800ExtraBold';
 import { Stack, router } from 'expo-router';
 import * as Splash from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { QueryClient, focusManager, useQuery } from '@tanstack/react-query';
+import { QueryClient, focusManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
-import { open } from '../lib/api';
+import { api, open } from '../lib/api';
 import { registerPush, setupPush } from '../lib/push';
 import { AppProvider, useApp, useMe } from '../lib/session';
 import { C } from '../lib/theme';
@@ -48,12 +48,12 @@ export function ErrorBoundary({ retry }) {
       }}
     >
       <T big size={28} center>
-        कुछ गड़बड़ हो गई
+        Something went wrong
       </T>
       <T quiet size={19} center>
-        आपका काम सुरक्षित है. Your work is safe.
+        Your work is safe. आपका काम सुरक्षित है।
       </T>
-      <Button title="फिर से खोलो / Open again" onPress={retry} />
+      <Button title="Open again" onPress={retry} />
     </View>
   );
 }
@@ -97,7 +97,8 @@ export default function Root() {
 }
 
 function Gate() {
-  const { signedIn, t } = useApp();
+  const { signedIn, t, lang } = useApp();
+  const cache = useQueryClient();
   const me = useMe();
   const config = useQuery({
     queryKey: ['config'],
@@ -115,6 +116,18 @@ function Gate() {
       stop();
     };
   }, [signedIn]);
+
+  // The server needs the language for notifications and pack names.
+  const saved = me.data?.user.lang;
+  useEffect(() => {
+    if (!saved || saved === lang) return;
+    api('PATCH', '/v1/me', { lang })
+      .then(() => {
+        cache.setQueryData(['me'], (m) => m && { ...m, user: { ...m.user, lang } });
+        cache.invalidateQueries({ queryKey: ['packs'] });
+      })
+      .catch(() => {});
+  }, [saved, lang, cache]);
 
   if (config.data && older(Constants.expoConfig?.version || '0', config.data.minVersion)) {
     const store =
