@@ -13,7 +13,8 @@ Tested on 27 December 2026 in a Linux container, with the free test settings.
 | Admin: payments list, returning money, prices, buying switch shown | Chromium at 1280 and 360 wide | Passed |
 | Sign-in limits, ownership, double taps, refunds, stuck reels, account deletion, admin limits | 11 server tests on real PostgreSQL and Redis | Passed |
 | Prices in Hindi and English, cuts, scenes, page safety | 8 engine tests | Passed |
-| Words in both languages, permissions, store settings | 4 app tests | Passed |
+| After the design pass: sign in to rendering, camera screen, home with an unfinished reel, two shops, photo order, finished reel, change, failed reel, wrong code | App in Chromium at 390 x 844 in English; sign in to rendering also at 320 x 640 in Hindi | Passed. Android's back button was not tested, it needs a phone |
+| Words in both languages, permissions, store settings, small sums | 9 app tests | Passed |
 | Android test build (APK, arm64) | Gradle release build, permissions read from the file | Builds, 43 MB. Not opened on a phone |
 | All three styles, wide clip, long names, big price, no script | Real renders, looked at by eye | Passed |
 

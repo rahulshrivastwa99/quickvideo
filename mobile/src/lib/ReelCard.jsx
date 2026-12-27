@@ -1,4 +1,5 @@
-import { Pressable, View } from 'react-native';
+import { memo } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -23,7 +24,7 @@ const LOOK = {
   failed: ['alert-circle', C.red],
   needs_check: ['eye', C.ink],
 };
-export function ReelCard({ reel, style }) {
+export const ReelCard = memo(function ReelCard({ reel, style }) {
   const { t } = useApp();
   const name = reel.fields.product || t('newWord');
   const [icon, color] = LOOK[reel.status] || ['hourglass', C.ink];
@@ -34,16 +35,7 @@ export function ReelCard({ reel, style }) {
       onPress={() => router.push(`/reel/${reel.id}`)}
       style={({ pressed }) => [{ flex: 1, opacity: pressed ? 0.8 : 1 }, style]}
     >
-      <View
-        style={{
-          aspectRatio: 9 / 14,
-          borderRadius: R,
-          overflow: 'hidden',
-          backgroundColor: C.sand,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
+      <View style={[s.cover, isBusy(reel) && { backgroundColor: C.soft }]}>
         {reel.thumbUrl ? (
           <Image
             source={{
@@ -55,7 +47,16 @@ export function ReelCard({ reel, style }) {
             transition={150}
           />
         ) : (
-          <Icon name={icon} size={54} color={color} />
+          <View style={s.wait}>
+            {isBusy(reel) ? (
+              <ActivityIndicator size="large" color={C.ink} />
+            ) : (
+              <Icon name={icon} size={44} color={color} />
+            )}
+            <T big size={22} center numberOfLines={3}>
+              {name}
+            </T>
+          </View>
         )}
       </View>
       <T bold numberOfLines={1} style={{ marginTop: 6 }}>
@@ -69,7 +70,7 @@ export function ReelCard({ reel, style }) {
       </View>
     </Pressable>
   );
-}
+});
 export const ReelSkeletons = () => (
   <View style={{ flexDirection: 'row', gap: 14 }} accessibilityLabel="…">
     {[0, 1].map((i) => (
@@ -80,3 +81,14 @@ export const ReelSkeletons = () => (
     ))}
   </View>
 );
+const s = StyleSheet.create({
+  cover: {
+    aspectRatio: 9 / 14,
+    borderRadius: R,
+    overflow: 'hidden',
+    backgroundColor: C.sand,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  wait: { alignItems: 'center', gap: 12, padding: 14 },
+});

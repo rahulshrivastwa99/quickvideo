@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking } from 'react-native';
 import Constants from 'expo-constants';
 import { useFocusEffect } from 'expo-router';
 import { api } from '../lib/api';
@@ -7,7 +7,7 @@ import { ServerAddress } from '../lib/ServerAddress';
 import { useDraft } from '../lib/draft';
 import { pushPossible, pushState, registerPush } from '../lib/push';
 import { useApp } from '../lib/session';
-import { Button, Page, Row, Switch, T } from '../lib/ui';
+import { Group, LANGS, Page, Row, Segment, Switch, T } from '../lib/ui';
 
 export default function Settings() {
   const { t, lang, setLang, ask, oops, signOut, forget } = useApp();
@@ -53,25 +53,8 @@ export default function Settings() {
   };
   return (
     <Page back title={t('settings')}>
-      <T bold size={19}>
-        {t('language')}
-      </T>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        {[
-          ['hi', 'हिंदी'],
-          ['en', 'English'],
-        ].map(([k, name]) => (
-          <Button
-            key={k}
-            title={name}
-            kind={lang === k ? 'main' : 'plain'}
-            icon={lang === k ? 'checkmark' : undefined}
-            onPress={() => setLang(k)}
-            style={{ flex: 1, minHeight: 56 }}
-          />
-        ))}
-      </View>
-      <View>
+      <Segment label={t('language')} options={LANGS} value={lang} onChange={setLang} />
+      <Group>
         <Switch
           label={t('notify')}
           value={push === 'on'}
@@ -83,18 +66,22 @@ export default function Settings() {
           }}
         />
         {!pushPossible ? (
-          <T quiet size={16}>
+          <T quiet size={16} style={{ marginBottom: 8 }}>
             {t('notifyNo')}
           </T>
         ) : push === 'blocked' ? (
-          <T quiet size={16}>
+          <T quiet size={16} style={{ marginBottom: 8 }}>
             {t('notifyOff')}
           </T>
         ) : null}
+      </Group>
+      <Group>
         <Row icon="log-out-outline" label={t('signOut')} onPress={() => leave(false)} />
         <Row icon="phone-portrait-outline" label={t('signOutAll')} onPress={() => leave(true)} />
+      </Group>
+      <Group>
         <Row icon="trash-outline" label={t('deleteAccount')} onPress={remove} danger />
-      </View>
+      </Group>
       <ServerAddress />
       <T quiet size={16} center>
         {t('version', { v: Constants.expoConfig?.version || '' })}

@@ -1,12 +1,13 @@
-import { useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
 import * as Picker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { changeDraft, startDraft, useDraft } from '../../lib/draft';
 import { keep } from '../../lib/files';
 import { useApp, useMe } from '../../lib/session';
-import { C, F } from '../../lib/theme';
-import { Button, Field, Page, T } from '../../lib/ui';
+import { Points } from '../../lib/Points';
+import { C, F, R } from '../../lib/theme';
+import { Button, Field, Icon, LANGS, Page, Segment, T, tick } from '../../lib/ui';
 import { writeLines } from '../../lib/words';
 
 const MIME = ['video/mp4', 'video/quicktime', 'video/webm', 'video/3gpp'];
@@ -17,18 +18,20 @@ export default function Say() {
   const d = useDraft();
   const [bad, setBad] = useState('');
   const [busy, setBusy] = useState(false);
-  if (!me.data) return null;
-  const shop = me.data.shops.find((s) => s.id === d?.shopId) || me.data.shops[0];
-  if (!d) {
-    startDraft(shop.id);
-    return null;
-  }
+  const shops = me.data?.shops || [];
+  const shop = shops.find((s) => s.id === d?.shopId) || shops[0];
+  const lost = !d && shop?.id;
+  useEffect(() => {
+    if (lost) startDraft(lost);
+  }, [lost]);
+  if (!d || !shop) return null;
+  const nameOf = (x) => (shops.find((s) => s.id === x.shopId) || shop).name;
   const change = (part) => {
     const next = { ...d, ...part };
     changeDraft(
       next.ownScript
         ? part
-        : { ...part, script: writeLines(next.speak || 'hi', { ...next, shop: shop.name }) },
+        : { ...part, script: writeLines(next.speak || 'hi', { ...next, shop: nameOf(next) }) },
     );
   };
   const script = d.script || writeLines(d.speak || 'hi', { ...d, shop: shop.name });
@@ -80,22 +83,54 @@ export default function Say() {
       title={t('sayTitle')}
       sub={t('saySub')}
       footer={
-        <>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('fromGallery')}
+            accessibilityState={{ disabled: busy, busy }}
+            disabled={busy}
+            onPress={() => {
+              tick();
+              pick();
+            }}
+            style={({ pressed }) => ({
+              width: 92,
+              borderRadius: R,
+              borderWidth: 2,
+              borderColor: C.ink,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: pressed || busy ? 0.6 : 1,
+            })}
+          >
+            {busy ? <ActivityIndicator color={C.ink} /> : <Icon name="images-outline" size={24} />}
+            <T bold size={16} numberOfLines={1} style={{ lineHeight: 21 }}>
+              {t('gallery')}
+            </T>
+          </Pressable>
           <Button
             title={t('record')}
             icon="videocam"
             onPress={() => ready() && router.push('/new/record')}
+            style={{ flex: 1 }}
           />
-          <Button
-            title={t('fromGallery')}
-            icon="images-outline"
-            kind="plain"
-            busy={busy}
-            onPress={pick}
-          />
-        </>
+        </View>
       }
     >
+      {shops.length > 1 ? (
+        <View style={{ gap: 4 }}>
+          <T bold size={17}>
+            {t('whichShop')}
+          </T>
+          <Segment
+            label={t('whichShop')}
+            options={shops.map((s) => [s.id, s.name])}
+            value={shop.id}
+            onChange={(shopId) => change({ shopId })}
+            style={{ flexWrap: 'wrap' }}
+          />
+        </View>
+      ) : null}
       <Field
         label={t('product')}
         placeholder={t('productHint')}
@@ -116,60 +151,24 @@ export default function Say() {
         keyboardType="number-pad"
         onChangeText={(v) => change({ price: v.replace(/\D/g, '').replace(/^0+/, '').slice(0, 7) })}
       />
-      <View>
-        <T bold size={17} style={{ marginBottom: 4 }}>
-          {t('points')}
-          <T quiet size={16}>{`  (${t('optional')})`}</T>
-        </T>
-        <View style={{ gap: 8 }}>
-          {[0, 1, 2].map((i) =>
-            i === 0 || d.points[i - 1] || d.points[i] ? (
-              <Field
-                key={i}
-                accessibilityLabel={`${t('points')} ${i + 1}`}
-                placeholder={t('pointHint')}
-                value={d.points[i]}
-                maxLength={28}
-                onChangeText={(v) => change({ points: d.points.map((p, k) => (k === i ? v : p)) })}
-              />
-            ) : null,
-          )}
-        </View>
-      </View>
+      <Points
+        optional
+        speak={d.speak || 'hi'}
+        value={d.points}
+        onChange={(points) => change({ points })}
+      />
       <View style={{ backgroundColor: C.soft, borderRadius: 22, padding: 16, paddingBottom: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <T bold size={17} style={{ flex: 1 }}>
             {t('yourLines')}
           </T>
-          <View style={{ flexDirection: 'row', gap: 6 }} accessibilityRole="radiogroup">
-            {[
-              ['hi', 'हिंदी'],
-              ['en', 'English'],
-            ].map(([k, name]) => {
-              const on = (d.speak || 'hi') === k;
-              return (
-                <Pressable
-                  key={k}
-                  accessibilityRole="radio"
-                  accessibilityLabel={name}
-                  accessibilityState={{ checked: on }}
-                  onPress={() => on || change({ speak: k, ownScript: false })}
-                  hitSlop={4}
-                  style={{
-                    minHeight: 42,
-                    justifyContent: 'center',
-                    paddingHorizontal: 14,
-                    borderRadius: 14,
-                    backgroundColor: on ? C.ink : C.white,
-                  }}
-                >
-                  <T bold size={17} color={on ? C.white : C.ink}>
-                    {name}
-                  </T>
-                </Pressable>
-              );
-            })}
-          </View>
+          <Segment
+            label={t('yourLines')}
+            options={LANGS}
+            value={d.speak || 'hi'}
+            onChange={(speak) => change({ speak, ownScript: false })}
+            style={{ backgroundColor: C.white }}
+          />
         </View>
         <Field
           accessibilityLabel={t('yourLines')}

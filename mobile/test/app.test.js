@@ -60,3 +60,44 @@ test('the build keeps camera and microphone, and store builds refuse plain http'
   // The stores do not allow our payment page, so a store build must not have it by accident.
   assert.equal(read('production').extra.canPay, false);
 });
+
+const { clock, niceNumber, perReel, bestPack, toFirst, togglePoint } = load(
+  'format.js',
+  'clock, niceNumber, perReel, bestPack, toFirst, togglePoint',
+);
+
+test('time and phone numbers are easy to read', () => {
+  assert.equal(clock(0), '0:00');
+  assert.equal(clock(9.9), '0:09');
+  assert.equal(clock(75), '1:15');
+  assert.equal(niceNumber('+919876543210'), '+91 98765 43210');
+  assert.equal(niceNumber('12345'), '12345');
+  assert.equal(niceNumber(null), '');
+});
+
+test('the best pack is the one where a reel costs least, and only when it really does', () => {
+  const small = { id: 'a', credits: 5, priceInr: 499 };
+  const big = { id: 'b', credits: 30, priceInr: 2499 };
+  assert.equal(perReel(big), 83);
+  assert.equal(bestPack([small, big]), 'b');
+  assert.equal(bestPack([small, { ...small, id: 'c' }]), null);
+  assert.equal(bestPack([small]), null);
+  assert.equal(bestPack(undefined), null);
+});
+
+test('a photo can be moved to the front without losing any', () => {
+  assert.deepEqual(toFirst(['a', 'b', 'c'], 'c'), ['c', 'a', 'b']);
+});
+
+test('tapping a good point adds it, tapping again removes it, and three is the most', () => {
+  assert.deepEqual(togglePoint(['', '', ''], 'Light'), ['Light', '', '']);
+  assert.deepEqual(togglePoint(['Light', 'Soft', ''], 'Light'), ['Soft', '', '']);
+  const full = ['a', 'b', 'c'];
+  assert.equal(togglePoint(full, 'd'), full);
+});
+
+test('every ready-made good point fits the field, in both languages', () => {
+  const { POINTS } = load('words.js', 'POINTS');
+  assert.equal(POINTS.hi.length, POINTS.en.length);
+  for (const p of [...POINTS.hi, ...POINTS.en]) assert.ok(p.length <= 28, p);
+});
