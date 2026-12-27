@@ -242,6 +242,7 @@ export function Switch({ label, value, onChange, disabled }) {
 export const Row = ({ icon, label, value, onPress, danger }) => (
   <Pressable
     accessibilityRole="button"
+    accessibilityLabel={value ? `${label}, ${value}` : label}
     onPress={onPress}
     style={({ pressed }) => [s.row, pressed && { backgroundColor: C.sand }]}
   >

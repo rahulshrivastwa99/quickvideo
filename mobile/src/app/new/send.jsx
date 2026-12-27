@@ -10,7 +10,7 @@ import { C } from '../../lib/theme';
 import { Button, Icon, Link, Page, T } from '../../lib/ui';
 
 export default function Send() {
-  useKeepAwake();
+  useKeepAwake('work', { suppressDeactivateWarnings: true });
   const { t, oops } = useApp();
   const client = useQueryClient();
   const [part, setPart] = useState(0);

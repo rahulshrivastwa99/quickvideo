@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import * as Picker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { changeDraft, startDraft, useDraft } from '../../lib/draft';
@@ -50,7 +50,8 @@ export default function Say() {
       setBusy(true);
       const a = r.assets[0];
       const max = me.data.features.maxClipSeconds;
-      const seconds = (a.duration || 0) / 1000;
+      // Phones give milliseconds, browsers give seconds.
+      const seconds = (a.duration || 0) / (Platform.OS === 'web' ? 1 : 1000);
       if (seconds > max + 1.5) return show('e_clip_long', 'bad');
       if (seconds && seconds < 3) return show('tooShort', 'bad');
       const mime = MIME.includes(a.mimeType) ? a.mimeType : 'video/mp4';

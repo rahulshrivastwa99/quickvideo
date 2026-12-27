@@ -81,7 +81,7 @@ function Review({ uri, again, use, busy }) {
 }
 
 export default function Record() {
-  useKeepAwake();
+  useKeepAwake('work', { suppressDeactivateWarnings: true });
   const { t, show } = useApp();
   const me = useMe();
   const d = useDraft();
