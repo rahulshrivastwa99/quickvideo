@@ -2,6 +2,7 @@
 // First-time setup: makes .env with random secrets and downloads the background removal model.
 import { createHash, randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -43,3 +44,17 @@ else {
 for (const tool of ['ffmpeg', 'ffprobe'])
   if (spawnSync(tool, ['-version']).status !== 0)
     console.log(`Still needed: ${tool}. Install FFmpeg, then open a new terminal.`);
+
+const need = createRequire(import.meta.url);
+const cli = path.join(
+  path.dirname(need.resolve('hyperframes/package.json')),
+  'bin',
+  'hyperframes.mjs',
+);
+console.log('Checking the browser that draws the reels...');
+const chrome = spawnSync(process.execPath, [cli, 'browser', 'ensure'], { encoding: 'utf8' });
+console.log(
+  chrome.status === 0
+    ? 'Browser is ready.'
+    : 'Still needed: Google Chrome. Install it, then run this again.',
+);

@@ -207,7 +207,13 @@ function Ready({ reel, change }) {
   const client = useQueryClient();
   const focused = useIsFocused();
   const [busy, setBusy] = useState('');
-  const player = useVideoPlayer(reel.videoUrl ? { uri: reel.videoUrl, useCaching: true } : null);
+  const player = useVideoPlayer(
+    reel.videoUrl ? { uri: reel.videoUrl, useCaching: true } : null,
+    (p) => {
+      p.loop = true;
+      p.play();
+    },
+  );
   useEffect(() => {
     if (!focused) player?.pause();
   }, [focused, player]);

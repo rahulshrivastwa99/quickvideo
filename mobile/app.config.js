@@ -1,6 +1,8 @@
 // Values that differ between a test build and the store build come from the build settings, never from code.
 const preview = process.env.APP_VARIANT !== 'production';
 const id = process.env.APP_ID || 'com.example.quickvideo';
+const CAMERA = 'Quick Video uses the camera so you can record your product.';
+const MIC = 'Quick Video uses the microphone so your voice is in the reel.';
 
 module.exports = {
   name: preview ? 'Quick Video (test)' : 'Quick Video',
@@ -51,14 +53,15 @@ module.exports = {
     [
       'expo-camera',
       {
-        cameraPermission: 'Quick Video uses the camera so you can record your product.',
-        microphonePermission: 'Quick Video uses the microphone so your voice is in the reel.',
+        cameraPermission: CAMERA,
+        microphonePermission: MIC,
         recordAudioAndroid: true,
       },
     ],
     [
       'expo-image-picker',
-      { photosPermission: false, cameraPermission: false, microphonePermission: false },
+      // Never turn camera or microphone off here: on Android that would remove them for recording too.
+      { photosPermission: false, cameraPermission: CAMERA, microphonePermission: MIC },
     ],
     [
       'expo-media-library',

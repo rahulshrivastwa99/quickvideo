@@ -6,8 +6,10 @@ Rules: work only inside `quick-video/`, only on branch `claude/project-thread-pj
 Code is JavaScript with JSDoc types on purpose: the repository's root `tsconfig.json` picks up every `.ts` and `.tsx` file.
 
 - [x] Reel engine (`server/src/engine`)
-- [ ] API, queue and worker
-- [ ] Mobile app (`mobile`)
-- [ ] Super admin panel (`admin`)
-- [ ] Recording to finished reel, checked end to end
-- [ ] Setup guide and docs
+- [x] API, queue, worker, tests
+- [x] Mobile app (`mobile`)
+- [x] Super admin panel (`admin`)
+- [x] App to finished reel, checked in a browser
+- [x] Setup guide and docs
+
+Left for later: real phone testing, store purchases, resumable uploads, following faces in wide clips, and a try with real shop recordings.
