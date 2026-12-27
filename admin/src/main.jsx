@@ -6,7 +6,7 @@ import '@fontsource/baloo-2/700.css';
 import '@fontsource/baloo-2/800.css';
 import './style.css';
 import { api, why } from './api';
-import { Customer, Customers, Overview, Pricing, Reels, Settings } from './pages';
+import { Customer, Customers, Overview, Payments, Pricing, Reels, Settings } from './pages';
 import { Ui } from './ui';
 
 let onSignedOut = () => {};
@@ -20,6 +20,7 @@ const TABS = [
   ['', 'Today'],
   ['customers', 'Customers'],
   ['pricing', 'Pricing'],
+  ['payments', 'Payments'],
   ['reels', 'Reels'],
   ['settings', 'Settings'],
 ];
@@ -163,6 +164,7 @@ function App() {
           )
         ) : null}
         {tab === 'pricing' ? <Pricing /> : null}
+        {tab === 'payments' ? <Payments go={go} /> : null}
         {tab === 'reels' ? <Reels go={go} /> : null}
         {tab === 'settings' ? <Settings /> : null}
         {!TABS.some(([k]) => k && k === tab) ? <Overview /> : null}

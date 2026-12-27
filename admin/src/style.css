@@ -144,7 +144,7 @@ label small,
   font-weight: 500;
   font-size: 16px;
 }
-input:not([type='checkbox']),
+input:not([type='checkbox'], [type='radio']),
 select,
 textarea {
   width: 100%;
@@ -162,7 +162,8 @@ textarea:focus {
   border-color: var(--ink);
   outline: none;
 }
-input[type='checkbox'] {
+input[type='checkbox'],
+input[type='radio'] {
   width: 24px;
   height: 24px;
   accent-color: var(--ink);
@@ -355,6 +356,16 @@ dialog::backdrop {
   }
 }
 @media (max-width: 640px) {
+  .pays tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    border-bottom: 1px solid var(--line);
+    padding: 10px 0;
+  }
+  .pays td {
+    border: 0;
+    padding: 3px 0;
+  }
   h1 {
     font-size: 28px;
   }

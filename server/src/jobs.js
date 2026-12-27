@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { UnrecoverableError } from 'bullmq';
 import { config } from './config.js';
+import { sweepPayments } from './payments.js';
 import { one, q } from './db.js';
 import { ReelError, makeReel, readClip } from './engine/reel.js';
 import { captionWords } from './engine/plan.js';
@@ -188,6 +189,7 @@ export async function sweep() {
   );
   for (const r of waiting)
     await (r.status === 'analysing' ? addAnalyse(r.id) : addRender(r.id, r.render_key));
+  await sweepPayments();
 }
 
 /** Once a day: old recordings, old reels, unfinished drafts and used-up codes. */

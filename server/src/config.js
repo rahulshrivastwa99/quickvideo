@@ -63,7 +63,11 @@ const Env = z.object({
   RENDER_TIMEOUT_SECONDS: int(420),
   MAX_VIDEO_MB: int(200),
   MAX_PHOTO_MB: int(15),
-  PAYMENTS_PROVIDER: z.preprocess(blank, z.enum(['off', 'mock']).default('off')),
+  PAYMENTS_PROVIDER: z.preprocess(blank, z.enum(['off', 'mock', 'razorpay']).default('off')),
+  RAZORPAY_KEY_ID: opt,
+  RAZORPAY_KEY_SECRET: opt,
+  RAZORPAY_WEBHOOK_SECRET: opt,
+  APP_SCHEME: str('quickvideo'),
   PUSH_PROVIDER: z.preprocess(blank, z.enum(['off', 'expo']).default('off')),
   EXPO_ACCESS_TOKEN: opt,
   MIN_APP_VERSION: str('0.0.0'),
@@ -91,11 +95,22 @@ need(
   'S3_SECRET_ACCESS_KEY',
 );
 need(e.STT_PROVIDER === 'sarvam', 'SARVAM_API_KEY');
+need(
+  e.PAYMENTS_PROVIDER === 'razorpay',
+  'RAZORPAY_KEY_ID',
+  'RAZORPAY_KEY_SECRET',
+  'RAZORPAY_WEBHOOK_SECRET',
+);
+if (e.PAYMENTS_PROVIDER === 'razorpay' && !/^rzp_(test|live)_/.test(e.RAZORPAY_KEY_ID || ''))
+  problems.push('RAZORPAY_KEY_ID must start with rzp_test_ or rzp_live_');
 need(e.LLM_PROVIDER === 'gemini', 'GEMINI_API_KEY', 'GEMINI_MODEL');
 if (e.NODE_ENV === 'production') {
   if (e.SMS_PROVIDER === 'mock') problems.push('SMS_PROVIDER=mock is not allowed in production');
   if (e.PAYMENTS_PROVIDER === 'mock')
     problems.push('PAYMENTS_PROVIDER=mock is not allowed in production');
+  // Anyone can pay with a test card, so test keys would give credits away.
+  if (e.PAYMENTS_PROVIDER === 'razorpay' && e.RAZORPAY_KEY_ID?.startsWith('rzp_test_'))
+    problems.push('RAZORPAY_KEY_ID must be a live key in production');
   if (!e.API_PUBLIC_URL.startsWith('https://'))
     problems.push('API_PUBLIC_URL must use https in production');
 }

@@ -10,6 +10,8 @@ Code is JavaScript with JSDoc types on purpose: the repository's root `tsconfig.
 - [x] Mobile app (`mobile`)
 - [x] Super admin panel (`admin`)
 - [x] App to finished reel, checked in a browser
+- [x] English first, Hindi as a choice
+- [x] Buying credits with Razorpay, refunds, payments in the admin panel (tested with a stand-in, never with real keys)
 - [x] Setup guide and docs
 
-Left for later: real phone testing, store purchases, resumable uploads, following faces in wide clips, and a try with real shop recordings.
+Left for later: real phone testing, Google Play and Apple billing for store builds, resumable uploads, following faces in wide clips, and a try with real shop recordings.

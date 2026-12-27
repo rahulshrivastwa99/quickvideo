@@ -46,6 +46,7 @@ module.exports = {
     'expo-video',
     'expo-font',
     'expo-sharing',
+    'expo-web-browser',
     [
       'expo-splash-screen',
       { image: './assets/icon-front.png', imageWidth: 180, backgroundColor: '#FFC21A' },
@@ -79,6 +80,8 @@ module.exports = {
   extra: {
     apiUrl: process.env.EXPO_PUBLIC_API_URL || 'http://localhost:4000',
     canChangeServer: preview,
+    // Google Play and the App Store do not allow this way of paying, so store builds leave it out.
+    canPay: (process.env.SOLD_THROUGH || (preview ? 'direct' : 'store')) === 'direct',
     ...(process.env.EAS_PROJECT_ID && { eas: { projectId: process.env.EAS_PROJECT_ID } }),
   },
 };

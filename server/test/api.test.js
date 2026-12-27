@@ -179,14 +179,6 @@ test('one press is one credit, a failure gives it back, changes are free', async
   assert.equal((await t.call('GET', `/v1/reels/${id}`, { token })).body.status, 'ready');
 });
 
-test('buying adds credits once', async () => {
-  const { accessToken: token } = await t.login(phone());
-  const { packs } = (await t.call('GET', '/v1/packs', { token })).body;
-  const body = { packId: packs[0].id, transactionId: `buy-${Date.now()}` };
-  await Promise.all([1, 2].map(() => t.call('POST', '/v1/purchases', { token, body })));
-  assert.equal(await credits(token), 1 + packs[0].credits);
-});
-
 test('deleting the account removes everything', async () => {
   const p = phone();
   const { accessToken: token } = await t.login(p);
@@ -260,6 +252,7 @@ test('admin: only the right login gets in, and it controls customers and prices'
     '/customers?q=98',
     '/reels?status=failed',
     '/settings',
+    '/payments',
     '/audit',
   ])
     assert.equal((await admin('GET', u)).status, 200, u);

@@ -7,7 +7,9 @@ import { config } from '../config.js';
 import { moveCredits } from '../credits.js';
 import { one, q, tx } from '../db.js';
 import { ApiError, Id, parse } from '../errors.js';
-import { Features, Signup, getSettings } from '../features.js';
+import { Features, Sales, Signup, getSettings } from '../features.js';
+import { buying, refundPlan, settle, startRefund } from '../payments.js';
+import { isTest } from '../providers/razorpay.js';
 import { queues } from '../queue.js';
 import { renderReel } from '../reels.js';
 import { limit } from '../redis.js';
@@ -61,7 +63,7 @@ const Pack = z.object({
   nameHi: z.string().trim().min(1).max(40),
   nameEn: z.string().trim().min(1).max(40),
   credits: z.number().int().min(1).max(10000),
-  priceInr: z.number().int().min(0).max(1000000),
+  priceInr: z.number().int().min(1).max(1000000),
   active: z.boolean(),
   position: z.number().int().min(0).max(1000),
 });
@@ -143,7 +145,7 @@ export async function adminRoutes(app) {
              (select count(*)::int from reels where status = 'ready' and finished_at > now() - interval '1 day') as "readyToday",
              (select count(*)::int from reels where status = 'ready' and finished_at > now() - interval '7 days') as "readyWeek",
              (select count(*)::int from reels where status = 'failed' and updated_at > now() - interval '7 days') as "failedWeek",
-             (select coalesce(sum(price_inr),0)::int from purchases where provider <> 'mock' and created_at > now() - interval '30 days') as "salesMonth"`),
+             (select coalesce(sum(amount - refund_amount),0)::int / 100 from payments where payment_id is not null and not test and paid_at > now() - interval '30 days') as "salesMonth"`),
         q(`select to_char(d, 'YYYY-MM-DD') as day, (select count(*)::int from reels where finished_at >= d and finished_at < d + interval '1 day') as reels
            from generate_series(date_trunc('day', now()) - interval '13 days', date_trunc('day', now()), interval '1 day') d order by d`),
         one(
@@ -325,11 +327,98 @@ export async function adminRoutes(app) {
       });
     });
 
+    a.get('/admin/api/payments', async (req) => {
+      const f = parse(
+        z.object({
+          status: z.enum(['', 'paid', 'refunded', 'open', 'problem']).default(''),
+          q: z.string().trim().max(60).default(''),
+          user: z.union([z.literal(''), z.uuid()]).default(''),
+          page: z.coerce.number().int().min(1).max(10000).default(1),
+        }),
+        req.query,
+      );
+      const like = `%${f.q.replace(/[\\%_]/g, '\\$&')}%`;
+      const [rows, sums] = await Promise.all([
+        q(
+          `select p.*, u.phone, u.credits as left, (select name from shops s where s.user_id = p.user_id and s.deleted_at is null order by created_at limit 1) as shop,
+             count(*) over()::int as total
+           from payments p left join users u on u.id = p.user_id
+           where ($1 = '' or ($1 = 'paid' and p.status = 'paid') or ($1 = 'refunded' and p.status in ('refunding','refunded'))
+               or ($1 = 'open' and p.status in ('open','closed')) or ($1 = 'problem' and (p.problem <> '' or p.dispute not in ('','won'))))
+             and ($1 in ('open','problem') or p.payment_id is not null)
+             and ($2 = '%%' or u.phone like $2 or p.payment_id ilike $2 or p.order_id ilike $2)
+             and ($3 = '' or p.user_id::text = $3)
+           order by p.created_at desc, p.id limit ${PAGE} offset $4`,
+          [f.status, like, f.user, (f.page - 1) * PAGE],
+        ),
+        one(
+          `select coalesce(sum(amount) filter (where paid_at > now() - interval '30 days'),0)::int / 100 as sold,
+               coalesce(sum(refund_amount) filter (where refunded_at > now() - interval '30 days' or status = 'refunding'),0)::int / 100 as returned,
+               coalesce(sum(credits) filter (where paid_at > now() - interval '30 days'),0)::int as credits,
+               count(*) filter (where problem <> '' or dispute not in ('','won'))::int as problems
+             from payments where test = $1`,
+          [isTest],
+        ),
+      ]);
+      return {
+        mode: await buying(),
+        sums,
+        total: rows[0]?.total ?? 0,
+        pageSize: PAGE,
+        payments: rows.map((p) => ({
+          id: p.id,
+          userId: p.user_id,
+          phone: p.phone,
+          shop: p.shop,
+          pack: p.pack_name,
+          credits: p.credits,
+          amount: p.amount,
+          status: p.status,
+          test: p.test,
+          method: p.method,
+          number: p.payment_id,
+          orderId: p.order_id,
+          problem: p.problem,
+          dispute: p.dispute,
+          refundAmount: p.refund_amount,
+          refundCredits: p.refund_credits,
+          refundBy: p.refund_by,
+          refundNote: p.refund_note,
+          createdAt: p.created_at,
+          paidAt: p.paid_at,
+          plan: p.status === 'paid' && p.test === isTest ? refundPlan(p, p.left) : null,
+        })),
+      };
+    });
+    a.post('/admin/api/payments/:id/refund', async (req) => {
+      const { id } = parse(Id, req.params);
+      const b = parse(
+        z.object({
+          how: z.enum(['unused', 'full']),
+          amount: z.number().int().min(100),
+          note: z.string().trim().max(200).default(''),
+        }),
+        req.body,
+      );
+      return { status: (await startRefund(id, b, config.ADMIN_EMAIL)).status };
+    });
+    a.post('/admin/api/payments/:id/check', async (req) => {
+      const { id } = parse(Id, req.params);
+      const p = await settle(id).catch(() => {
+        throw new ApiError(503, 'pay_down');
+      });
+      if (!p) throw new ApiError(404, 'not_found');
+      return { status: p.status };
+    });
+
     a.get('/admin/api/settings', getSettings);
     a.put('/admin/api/settings', async (req) => {
-      const b = parse(z.strictObject({ features: Features, signup: Signup }), req.body);
+      const b = parse(
+        z.strictObject({ features: Features, signup: Signup, sales: Sales }),
+        req.body,
+      );
       await tx(async (c) => {
-        for (const k of ['features', 'signup'])
+        for (const k of ['features', 'signup', 'sales'])
           await c.q('update settings set value = $2, updated_at = now() where key = $1', [k, b[k]]);
         await audit(c, 'settings', '', b);
       });

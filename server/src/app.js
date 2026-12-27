@@ -13,6 +13,7 @@ import { redis } from './redis.js';
 import { adminRoutes } from './routes/admin.js';
 import { appRoutes } from './routes/app.js';
 import { fileRoutes } from './routes/files.js';
+import { payRoutes } from './routes/pay.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -101,6 +102,9 @@ export async function buildApp() {
 
   await app.register(appRoutes);
   await app.register(adminRoutes);
+  if (config.PAYMENTS_PROVIDER !== 'off') await app.register(payRoutes);
+  if (config.PAYMENTS_PROVIDER === 'mock')
+    await app.register((await import('./standin/razorpay.js')).standin);
   if (config.STORAGE_PROVIDER === 'local') await app.register(fileRoutes);
 
   // When the admin panel is built, the same server shows it at /admin/

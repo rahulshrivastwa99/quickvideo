@@ -17,6 +17,7 @@ export const Signup = z.strictObject({
   open: z.boolean(),
   freeCredits: z.number().int().min(0).max(100),
 });
+export const Sales = z.strictObject({ open: z.boolean() });
 
 export async function getSettings() {
   const rows = await q('select key, value from settings');
@@ -24,6 +25,7 @@ export async function getSettings() {
   return {
     features: /** @type {z.infer<typeof Features>} */ (all.features),
     signup: /** @type {z.infer<typeof Signup>} */ (all.signup),
+    sales: /** @type {z.infer<typeof Sales>} */ (all.sales),
   };
 }
 /** @param {{features: object}} user */

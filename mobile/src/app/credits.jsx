@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { View } from 'react-native';
-import * as Crypto from 'expo-crypto';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
+import { canPay, openPayment, waitForPayment } from '../lib/pay';
 import { useApp } from '../lib/session';
 import { C } from '../lib/theme';
 import { Button, Icon, Notice, Page, Skeleton, T } from '../lib/ui';
@@ -17,19 +17,54 @@ export default function Credits() {
     staleTime: 0,
   });
   const [busy, setBusy] = useState('');
+  // The payment we are waiting for. While the bank is busy with it (moving), nothing else can be bought.
+  const [pending, setPending] = useState(null);
+  const here = useRef(true);
+  const turn = useRef(0);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  const fresh = () =>
+    Promise.all([credits.refetch(), client.invalidateQueries({ queryKey: ['me'] })]);
+  const check = async (id) => {
+    // Only the newest look may speak.
+    const mine = ++turn.current;
+    const on = () => here.current && turn.current === mine;
+    setPending({ id, checking: true });
+    const p = await waitForPayment(
+      id,
+      on,
+      (x) => on() && setPending({ id, checking: true, moving: x.moving }),
+    );
+    if (!on()) return;
+    const over = p && p.status !== 'open';
+    setPending(over ? null : { id, checking: false, moving: !p || p.moving });
+    await fresh();
+    if (p?.status === 'paid') show('bought');
+  };
   const buy = async (p) => {
     setBusy(p.id);
     try {
-      await api('POST', '/v1/purchases', { packId: p.id, transactionId: Crypto.randomUUID() });
-      await Promise.all([credits.refetch(), client.invalidateQueries({ queryKey: ['me'] })]);
-      show('bought');
+      const made = await api('POST', '/v1/payments', {
+        packId: p.id,
+        priceInr: p.priceInr,
+        credits: p.credits,
+      });
+      if (made.url) await openPayment(made.url);
+      setBusy('');
+      await check(made.id);
     } catch (e) {
+      if (e.code === 'price_changed') packs.refetch();
       oops(e);
     } finally {
       setBusy('');
     }
   };
-  const canBuy = packs.data?.buying === 'mock';
+  const mode = packs.data?.buying;
+  const canBuy = canPay && (mode === 'on' || mode === 'test');
   const day = (d) =>
     new Date(d).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', {
       day: 'numeric',
@@ -70,10 +105,41 @@ export default function Credits() {
           }}
         />
       ) : null}
-      {packs.data && !canBuy ? <Notice icon="chatbubble-ellipses" text={t('askAdmin')} /> : null}
-      {canBuy ? <Notice icon="flask" text={t('testBuy')} /> : null}
-      {packs.isPending && !packs.isError ? <Skeleton style={{ height: 220 }} /> : null}
-      {packs.data?.packs.map((p) => (
+      {pending ? (
+        <View
+          accessibilityLiveRegion="polite"
+          style={{ borderWidth: 2, borderColor: C.ink, borderRadius: 22, padding: 16, gap: 8 }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            {pending.checking ? (
+              <ActivityIndicator color={C.ink} />
+            ) : (
+              <Icon name="time-outline" size={26} />
+            )}
+            <T big size={21} style={{ flex: 1 }}>
+              {t(pending.checking ? 'paying' : pending.moving ? 'payLater' : 'payNot')}
+            </T>
+          </View>
+          {pending.checking ? null : (
+            <>
+              <T>{t(pending.moving ? 'payLaterSub' : 'payNotSub')}</T>
+              <Button
+                title={t('payCheck')}
+                kind="plain"
+                onPress={() => check(pending.id)}
+                style={{ minHeight: 52 }}
+              />
+            </>
+          )}
+        </View>
+      ) : null}
+      {!canPay ? <Notice icon="information-circle" text={t('storeNoBuy')} /> : null}
+      {canPay && packs.data && !canBuy ? (
+        <Notice icon="chatbubble-ellipses" text={t('askAdmin')} />
+      ) : null}
+      {canBuy && mode === 'test' ? <Notice icon="flask" text={t('testBuy')} /> : null}
+      {canPay && packs.isPending && !packs.isError ? <Skeleton style={{ height: 220 }} /> : null}
+      {(canPay ? packs.data?.packs : [])?.map((p) => (
         <View
           key={p.id}
           style={{
@@ -87,24 +153,59 @@ export default function Credits() {
           }}
         >
           <View style={{ flex: 1 }}>
-            <T big size={23}>
+            <T big size={24}>
               {t('creditsN', { n: p.credits })}
             </T>
-            <T quiet>
-              {p.name}, ₹{p.priceInr.toLocaleString('en-IN')}
-            </T>
+            <T quiet>{p.name}</T>
           </View>
           {canBuy ? (
             <Button
-              title={t('buy')}
+              title={`${t('buy')} ₹${p.priceInr.toLocaleString('en-IN')}`}
               busy={busy === p.id}
-              disabled={Boolean(busy)}
+              disabled={Boolean(busy || pending?.moving)}
               onPress={() => buy(p)}
-              style={{ minHeight: 52, minWidth: 96 }}
+              style={{ minHeight: 54 }}
             />
-          ) : null}
+          ) : (
+            <T big size={22}>
+              ₹{p.priceInr.toLocaleString('en-IN')}
+            </T>
+          )}
         </View>
       ))}
+      {canBuy ? (
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
+          <Icon name="lock-closed" size={18} color={C.quiet} />
+          <T quiet size={16}>
+            {t('paySafe')}
+          </T>
+        </View>
+      ) : null}
+      {credits.data?.payments?.length ? (
+        <View>
+          <T big size={22}>
+            {t('payments')}
+          </T>
+          {credits.data.payments.map((p) => (
+            <View
+              key={p.id}
+              style={{ paddingVertical: 10, borderBottomWidth: 1, borderColor: C.line }}
+            >
+              <View style={{ flexDirection: 'row', gap: 12 }}>
+                <T bold style={{ flex: 1 }}>
+                  ₹{p.priceInr.toLocaleString('en-IN')}, {t('creditsN', { n: p.credits })}
+                </T>
+                <T bold color={p.status === 'paid' ? C.green : C.ink}>
+                  {t(`pay_${p.status}`, { n: p.refundInr.toLocaleString('en-IN') })}
+                </T>
+              </View>
+              <T quiet size={15} selectable>
+                {day(p.createdAt)}, {p.number}
+              </T>
+            </View>
+          ))}
+        </View>
+      ) : null}
       {credits.data?.entries.length ? (
         <View>
           <T big size={22}>

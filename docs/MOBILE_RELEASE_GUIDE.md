@@ -13,5 +13,17 @@ Before the stores accept it:
 - Privacy policy page, support contact, screenshots, final name and icon.
 - Data safety forms: phone number, videos, photos, voice, shop details; shared with the SMS, speech, AI and storage services you turn on.
 - A way for reviewers to sign in without your SMS.
-- **Payments:** credits bought inside the app must use Google Play Billing and Apple in-app purchase. This is not built. Until then keep `PAYMENTS_PROVIDER=off`.
+- **Payments:** see below. A `production` build hides buying unless `SOLD_THROUGH=direct` is set, so leave that unset for the stores.
 - To force an update, raise `MIN_APP_VERSION` on the server, and put your App Store link in `mobile/src/app/_layout.jsx`.
+
+## Selling credits: what each way of giving out the app allows
+
+Rules read on 27 December 2026. They change often, so read them again before a release.
+
+| The app comes from | How credits can be sold | State |
+| --- | --- | --- |
+| Your own link (APK) | Razorpay, any price | Built. Set `SOLD_THROUGH=direct` |
+| Google Play, India | Google Play's billing. Your own payment may stand **beside** it after you enrol in Play Console, certify PCI DSS, use the alternative billing APIs and report each sale within 24 hours. The service fee is then 4% lower ([Google's page](https://support.google.com/googleplay/android-developer/answer/13306652)) | Not built. Buying is hidden |
+| App Store | Apple's in-app purchase. Outside the United States the app may not even point to another way of paying unless Apple gave a special permission for that country. Credits bought this way may never expire ([guideline 3.1.1](https://developer.apple.com/app-store/review/guidelines/)) | Not built. Buying is hidden on iPhone in every production build |
+
+In a store build people still see and use the credits they have. The super admin can give credits by hand.

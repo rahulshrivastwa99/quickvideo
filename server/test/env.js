@@ -8,6 +8,7 @@ Object.assign(process.env, {
   QV_ENV_FILE: '/nonexistent',
   NODE_ENV: 'test',
   API_PUBLIC_URL: 'http://localhost:4999',
+  API_PORT: '4999',
   DATABASE_URL:
     process.env.TEST_DATABASE_URL ||
     'postgresql://quickvideo:quickvideo_local@localhost:5432/quickvideo_test',
@@ -34,9 +35,11 @@ export async function start() {
   const { queues, closeQueues } = await import('../src/queue.js');
   const { buildApp } = await import('../src/app.js');
   await migrate();
-  await q('truncate users, otps, audit_log, purchases cascade');
+  await q('truncate users, otps, audit_log, payments cascade');
   await redis.flushdb();
   const app = await buildApp();
+  // The payment stand-in is reached over the network, like the real one.
+  await app.listen({ port: 4999, host: '127.0.0.1' });
   const call = async (method, url, { body, token, cookie, headers } = /** @type {any} */ ({})) => {
     const r = await app.inject({
       method,
@@ -48,7 +51,11 @@ export async function start() {
         ...headers,
       },
     });
-    return { status: r.statusCode, body: r.body ? r.json() : null, headers: r.headers };
+    return {
+      status: r.statusCode,
+      body: /json/.test(String(r.headers['content-type'])) ? r.json() : r.body,
+      headers: r.headers,
+    };
   };
   const login = async (phone) => {
     const { body } = await call('POST', '/v1/auth/otp', { body: { phone } });

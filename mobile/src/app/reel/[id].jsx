@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Pressable, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import * as Crypto from 'expo-crypto';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
@@ -12,7 +12,19 @@ import { isBusy } from '../../lib/ReelCard';
 import { useApp, useMe } from '../../lib/session';
 import { StylePick } from '../../lib/StylePick';
 import { C, R } from '../../lib/theme';
-import { Button, Field, Icon, Link, Notice, Page, Round, Skeleton, Switch, T } from '../../lib/ui';
+import {
+  Button,
+  Field,
+  Icon,
+  Link,
+  Notice,
+  Page,
+  Round,
+  Skeleton,
+  Switch,
+  T,
+  tick,
+} from '../../lib/ui';
 
 const STEPS = ['cut', 'photos', 'captions', 'render', 'verify'];
 
@@ -202,7 +214,49 @@ function Check({ reel, close }) {
   );
 }
 
+/** A big square button that needs no reading: the picture says it. */
+function Tile({ title, icon, dark, busy, disabled, onPress }) {
+  const fg = dark ? C.white : C.ink;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled, busy }}
+      disabled={disabled}
+      onPress={() => {
+        tick();
+        onPress();
+      }}
+      style={({ pressed }) => ({
+        flex: 1,
+        minHeight: 112,
+        borderRadius: R + 6,
+        padding: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 4,
+        backgroundColor: dark ? C.ink : C.yellow,
+        opacity: disabled && !busy ? 0.5 : 1,
+        transform: [{ scale: pressed ? 0.97 : 1 }],
+      })}
+    >
+      <View style={{ height: 44, justifyContent: 'center' }}>
+        {busy ? (
+          <ActivityIndicator size="large" color={fg} />
+        ) : (
+          <Icon name={icon} size={42} color={fg} />
+        )}
+      </View>
+      <T big size={20} color={fg} center numberOfLines={2}>
+        {title}
+      </T>
+    </Pressable>
+  );
+}
+
 function Ready({ reel, change }) {
+  const { height } = useWindowDimensions();
+  const [saved, setSaved] = useState(false);
   const { t, oops, show, ask } = useApp();
   const client = useQueryClient();
   const focused = useIsFocused();
@@ -251,41 +305,36 @@ function Ready({ reel, change }) {
       title={t('ready')}
       footer={
         <>
-          <Button
-            title={t('share')}
-            icon="share-social"
-            busy={busy === 'share'}
-            disabled={Boolean(busy)}
-            onPress={run('share', (u) => shareReel(u, reel.id))}
-          />
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button
-              title={t('saveGallery')}
-              kind="plain"
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <Tile
+              title={t('share')}
+              icon="share-social"
+              busy={busy === 'share'}
+              disabled={Boolean(busy)}
+              onPress={run('share', (u) => shareReel(u, reel.id))}
+            />
+            <Tile
+              title={saved ? t('savedShort') : t('saveGallery')}
+              icon={saved ? 'checkmark-circle' : 'download'}
+              dark
               busy={busy === 'save'}
               disabled={Boolean(busy)}
-              style={{ flex: 1, minHeight: 56 }}
-              onPress={run('save', async (u) =>
-                (await saveReel(u, reel.id)) ? show('inGallery') : show('openSettings', 'bad'),
-              )}
+              onPress={run('save', async (u) => {
+                const ok = await saveReel(u, reel.id);
+                setSaved(ok);
+                ok ? show('inGallery') : show('openSettings', 'bad');
+              })}
             />
-            {reel.canChange ? (
-              <Button
-                title={t('change')}
-                kind="plain"
-                style={{ flex: 1, minHeight: 56 }}
-                onPress={change}
-              />
-            ) : null}
           </View>
+          {reel.canChange ? <Link title={t('change')} onPress={change} /> : null}
         </>
       }
     >
       <View
         style={{
           alignSelf: 'center',
-          width: '78%',
-          maxWidth: 360,
+          // Leaves room for both big buttons, on short phones too.
+          height: Math.max(300, Math.min(640, height - 370)),
           aspectRatio: 9 / 16,
           borderRadius: R + 6,
           overflow: 'hidden',

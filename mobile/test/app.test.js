@@ -20,6 +20,7 @@ test('Hindi and English have the same words and the same blanks', () => {
   for (const k of Object.keys(words.hi))
     assert.deepEqual(blanks(words.hi[k]), blanks(words.en[k]), k);
   assert.equal(say('en', 'creditsN', { n: 3 }), '3 credits');
+  assert.equal(say('en', 'creditsN', { n: 1 }), '1 credit');
 });
 
 test('lines to read leave out what was not filled in', () => {
@@ -56,4 +57,6 @@ test('the build keeps camera and microphone, and store builds refuse plain http'
   assert.equal(plugin('expo-build-properties').android.usesCleartextTraffic, false);
   assert.equal(c.extra.canChangeServer, false);
   assert.equal(read('preview').extra.canChangeServer, true);
+  // The stores do not allow our payment page, so a store build must not have it by accident.
+  assert.equal(read('production').extra.canPay, false);
 });

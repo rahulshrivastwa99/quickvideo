@@ -31,6 +31,12 @@ const WHY = {
   invalid: 'Please check what you filled in.',
   not_ready: 'This reel cannot be made again right now.',
   reels_running: 'The customer already has reels being made.',
+  pay_down: 'Razorpay does not answer. Nothing was changed. Try again soon.',
+  refund_other_mode: 'This payment was made with other Razorpay keys (test or live).',
+  refund_no: 'Razorpay refused the refund. The credits were put back.',
+  refund_done: 'This payment is already returned or on its way back.',
+  refund_changed: 'The customer used or got credits just now. Look at the new amount.',
+  refund_nothing: 'There is nothing left to return.',
   files_gone: 'The recording was already removed.',
 };
 export const why = (e) => WHY[e?.code] || 'Something went wrong. Please try again.';

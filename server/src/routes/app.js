@@ -4,7 +4,6 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { logout, refresh, requestCode, requireUser, verifyCode } from '../auth.js';
 import { config } from '../config.js';
-import { moveCredits } from '../credits.js';
 import { one, q, tx } from '../db.js';
 import { TEMPLATES } from '../engine/compose.js';
 import { ApiError, Id, parse } from '../errors.js';
@@ -20,6 +19,7 @@ import {
   showReel,
   startReel,
 } from '../reels.js';
+import { buying, settle, showPayment, startPayment } from '../payments.js';
 import { removeFiles } from '../queue.js';
 import { limit } from '../redis.js';
 import { storage } from '../storage.js';
@@ -291,7 +291,7 @@ export async function appRoutes(app) {
     });
 
     me.get('/v1/packs', async (req) => ({
-      buying: config.PAYMENTS_PROVIDER,
+      buying: await buying(),
       packs: (await q('select * from packs where active order by position, credits')).map((p) => ({
         id: p.id,
         name: req.user.lang === 'en' ? p.name_en : p.name_hi,
@@ -305,22 +305,35 @@ export async function appRoutes(app) {
         'select id::int, amount, reason, created_at as "createdAt" from credit_entries where user_id = $1 order by id desc limit 50',
         [req.user.id],
       ),
+      payments: (
+        await q(
+          'select * from payments where user_id = $1 and payment_id is not null order by created_at desc limit 20',
+          [req.user.id],
+        )
+      ).map(showPayment),
     }));
-    me.post('/v1/purchases', async (req) => {
-      // Pretend buying for test builds. Real buying needs store receipts checked here first.
-      if (config.PAYMENTS_PROVIDER !== 'mock') throw new ApiError(403, 'buying_off');
-      const b = parse(z.object({ packId: z.uuid(), transactionId: Key }), req.body);
-      const pack = await one('select * from packs where id = $1 and active', [b.packId]);
-      if (!pack) throw new ApiError(404, 'not_found');
-      await tx(async (c) => {
-        const p = await c.one(
-          `insert into purchases (user_id, pack_id, provider, transaction_id, credits, price_inr) values ($1,$2,'mock',$3,$4,$5)
-           on conflict (provider, transaction_id) do nothing returning id`,
-          [req.user.id, pack.id, b.transactionId, pack.credits, pack.price_inr],
-        );
-        if (p) await moveCredits(c, req.user.id, pack.credits, 'bought', p.id);
-      });
-      return one('select credits from users where id = $1', [req.user.id]);
+    me.post('/v1/payments', async (req) => {
+      const b = parse(
+        z.object({
+          packId: z.uuid(),
+          priceInr: z.number().int().min(1),
+          credits: z.number().int().min(1),
+        }),
+        req.body,
+      );
+      await limit(`pay:${req.user.id}`, 15, 600);
+      return startPayment(req.user, b);
+    });
+    me.get('/v1/payments/:id', async (req) => {
+      const { id } = parse(Id, req.params);
+      let p = await one('select * from payments where id = $1 and user_id = $2', [id, req.user.id]);
+      if (!p) throw new ApiError(404, 'not_found');
+      if (['open', 'closed'].includes(p.status)) {
+        await limit(`pay-look:${req.user.id}`, 60, 60);
+        p = await settle(id).catch(() => p);
+      }
+      const u = await one('select credits from users where id = $1', [req.user.id]);
+      return { ...showPayment(p), creditsNow: u.credits };
     });
 
     me.post('/v1/devices', async (req) => {

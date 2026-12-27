@@ -202,6 +202,8 @@ const REASON = {
   refund: 'Given back',
   bought: 'Bought',
   admin: 'From admin',
+  money_back: 'Money returned',
+  refund_failed: 'Refund did not work, credits put back',
 };
 export function Customer({ id, go }) {
   const path = `/customers/${id}`;
@@ -282,6 +284,19 @@ export function Customer({ id, go }) {
                       if (ok) setGive({ amount: 5, note: '', key: crypto.randomUUID() });
                     }}
                   >
+                    <div className="row">
+                      {[1, 5, 10, 25].map((k) => (
+                        <button
+                          key={k}
+                          type="button"
+                          className="btn"
+                          aria-pressed={Number(give.amount) === k}
+                          onClick={() => setGive({ ...give, amount: k })}
+                        >
+                          +{k}
+                        </button>
+                      ))}
+                    </div>
                     <div className="pair">
                       <label>
                         Add or take away
@@ -330,6 +345,10 @@ export function Customer({ id, go }) {
                 <Note key={c.note} note={c.note} busy={busy} onSave={(note) => save({ note })} />
               </div>
             </div>
+            <section>
+              <h2>Payments</h2>
+              <PaymentList filter={{ user: c.id }} onChange={fresh} />
+            </section>
             <section>
               <h2>Latest reels</h2>
               {c.reels.length ? (
@@ -403,8 +422,14 @@ function Note({ note, onSave, busy }) {
 
 export function Pricing() {
   const q = useLoad('/packs');
+  const settings = useLoad('/settings');
   const [edit, setEdit] = useState(null);
   const [busy, act] = useAct();
+  const saveSettings = (body) =>
+    act(async () => {
+      await api('PUT', '/settings', body);
+      await settings.refetch();
+    });
   const set = (k) => (e) =>
     setEdit({
       ...edit,
@@ -436,6 +461,34 @@ export function Pricing() {
         </button>
       </div>
       <p>One credit makes one reel. Changes show in the app at once.</p>
+      <Load q={settings}>
+        {(d) => (
+          <div className="cols">
+            <section className="box">
+              <h2>Buying in the app</h2>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={d.sales.open}
+                  disabled={busy}
+                  onChange={(e) => saveSettings({ ...d, sales: { open: e.target.checked } })}
+                />
+                Customers can buy credits
+              </label>
+              <p className="quiet">
+                Payments that have already started are still finished when this is off.
+              </p>
+            </section>
+            <SignupForm
+              key={JSON.stringify(d.signup)}
+              value={d.signup}
+              busy={busy}
+              onSave={(signup) => saveSettings({ ...d, signup })}
+            />
+          </div>
+        )}
+      </Load>
+      <h2>Packs</h2>
       <Load q={q}>
         {(d) => (
           <div className="table">
@@ -519,7 +572,7 @@ export function Pricing() {
               <input
                 type="number"
                 required
-                min={0}
+                min={1}
                 max={1000000}
                 value={edit.priceInr}
                 onChange={set('priceInr')}
@@ -543,6 +596,252 @@ export function Pricing() {
           </label>
         </Ask>
       ) : null}
+    </>
+  );
+}
+
+const PAID = {
+  open: ['Not paid', ''],
+  closed: ['Not paid', ''],
+  paid: ['Paid', 'ok'],
+  refunding: ['Refund on its way', 'key'],
+  refunded: ['Returned', ''],
+};
+const PROBLEM = {
+  wrong_amount: 'A different amount was paid, so no credits were given. Look in Razorpay.',
+  paid_twice: 'Paid twice. The second payment is being sent back.',
+  refund_failed: 'The refund did not work. Check the balance in Razorpay and try again.',
+};
+const DISPUTE = {
+  won: 'Complaint at the bank: you won.',
+  lost: 'Complaint at the bank: money went back.',
+};
+const BACK = {
+  razorpay: 'from Razorpay',
+  bank: 'by the bank',
+  system: 'by itself',
+  admin: 'by you',
+};
+const rupees = (paise) => `₹${(paise / 100).toLocaleString('en-IN')}`;
+
+function Refund({ p, close, done }) {
+  const [busy, act] = useAct();
+  const none = p.plan.unusedAmount < 100;
+  const [how, setHow] = useState(none ? 'full' : 'unused');
+  const [note, setNote] = useState('');
+  const amount = how === 'full' ? p.plan.full : p.plan.unusedAmount;
+  return (
+    <Ask
+      title="Return money?"
+      yes={busy ? 'Sending' : `Return ${rupees(amount)}`}
+      danger
+      onNo={close}
+      onYes={async () => {
+        if (busy) return;
+        await act(async () => {
+          const r = await api('POST', `/payments/${p.id}/refund`, { how, amount, note });
+          if (r.status === 'paid') throw Object.assign(new Error(), { code: 'refund_no' });
+        }, 'Refund sent');
+        await done();
+        close();
+      }}
+    >
+      <p>
+        {p.plan.unused} of the {p.credits} credits are still unused. They are taken back first, then
+        the money goes back the way it came.
+      </p>
+      <label className="check">
+        <input
+          type="radio"
+          name="how"
+          disabled={none}
+          checked={how === 'unused'}
+          onChange={() => setHow('unused')}
+        />
+        Only for unused credits: {rupees(p.plan.unusedAmount)}
+      </label>
+      <label className="check">
+        <input type="radio" name="how" checked={how === 'full'} onChange={() => setHow('full')} />
+        All of it: {rupees(p.plan.full)}
+      </label>
+      <label>
+        Reason <small>(only you see this)</small>
+        <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
+      </label>
+    </Ask>
+  );
+}
+
+function PaymentList({ filter, go, onChange = async () => {} }) {
+  const [page, setPage] = useState(1);
+  const [back, setBack] = useState(null);
+  const [busy, act] = useAct();
+  const q = useLoad(`/payments?${new URLSearchParams({ ...filter, page: String(page) })}`, {
+    placeholderData: (x) => x,
+    refetchInterval: 15000,
+  });
+  const fresh = () => Promise.all([q.refetch(), onChange()]);
+  return (
+    <>
+      <Load q={q}>
+        {(d) =>
+          d.payments.length ? (
+            <div className="table pays">
+              <table>
+                <tbody>
+                  {d.payments.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        {go ? (
+                          p.userId ? (
+                            <a href={`#customers/${p.userId}`}>
+                              <b>{p.shop || phone(p.phone)}</b>
+                            </a>
+                          ) : (
+                            <b>Deleted account</b>
+                          )
+                        ) : (
+                          <b>{p.pack}</b>
+                        )}
+                        <div className="quiet">
+                          {p.credits} credits, {when(p.paidAt || p.createdAt)}
+                        </div>
+                        <div className="quiet" style={{ overflowWrap: 'anywhere' }}>
+                          {p.number || p.orderId} {p.method}
+                        </div>
+                      </td>
+                      <td className="n">
+                        <b>{rupees(p.amount)}</b>
+                        {p.refundAmount ? (
+                          <div className="quiet">{rupees(p.refundAmount)} back</div>
+                        ) : null}
+                      </td>
+                      <td>
+                        <span className={`tag ${PAID[p.status][1]}`}>{PAID[p.status][0]}</span>{' '}
+                        {p.test ? <span className="tag key">Test</span> : null}
+                        {p.refundBy ? (
+                          <div className="quiet">
+                            Returned {BACK[p.refundBy]}, {p.refundCredits} credits taken back
+                            {p.refundNote ? `. ${p.refundNote}` : ''}
+                          </div>
+                        ) : null}
+                        {p.problem || p.dispute ? (
+                          <div style={{ color: 'var(--red)', fontWeight: 700, maxWidth: 340 }}>
+                            {PROBLEM[p.problem]}{' '}
+                            {p.dispute
+                              ? DISPUTE[p.dispute] ||
+                                'Complaint at the bank. Answer it in Razorpay.'
+                              : ''}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td className="n">
+                        {p.plan ? (
+                          <button className="btn" disabled={busy} onClick={() => setBack(p)}>
+                            Return money
+                          </button>
+                        ) : p.status !== 'refunded' && p.orderId ? (
+                          <button
+                            className="btn"
+                            disabled={busy}
+                            onClick={() =>
+                              act(async () => {
+                                await api('POST', `/payments/${p.id}/check`, {});
+                                await fresh();
+                              }, 'Checked with Razorpay')
+                            }
+                          >
+                            Check now
+                          </button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="quiet">No payments here.</p>
+          )
+        }
+      </Load>
+      <Pages page={page} total={q.data?.total || 0} size={q.data?.pageSize || 25} go={setPage} />
+      {back ? <Refund p={back} close={() => setBack(null)} done={fresh} /> : null}
+    </>
+  );
+}
+
+const MODE = {
+  off: 'Buying is off. Customers cannot pay right now.',
+  test: 'Test mode. No real money moves.',
+};
+export function Payments({ go }) {
+  const [status, setStatus] = useState('');
+  const [text, setText] = useState('');
+  const [find, setFind] = useState('');
+  useEffect(() => {
+    const id = setTimeout(() => setFind(text), 300);
+    return () => clearTimeout(id);
+  }, [text]);
+  const q = useLoad('/payments?', { refetchInterval: 15000 });
+  return (
+    <>
+      <h1>Payments</h1>
+      <Load q={q}>
+        {(d) => (
+          <>
+            {MODE[d.mode] ? <p className="note">{MODE[d.mode]}</p> : null}
+            <div className="nums">
+              <div>
+                <strong>₹{d.sums.sold.toLocaleString('en-IN')}</strong>
+                {d.mode === 'test' ? 'paid in 30 days, tests too' : 'paid in 30 days'}
+              </div>
+              <div>
+                <strong>₹{d.sums.returned.toLocaleString('en-IN')}</strong>returned in 30 days
+              </div>
+              <div>
+                <strong>{d.sums.credits}</strong>credits sold in 30 days
+              </div>
+              <div>
+                <strong>{d.sums.problems}</strong>need a look
+              </div>
+            </div>
+          </>
+        )}
+      </Load>
+      <div className="row">
+        {[
+          ['', 'All'],
+          ['paid', 'Paid'],
+          ['refunded', 'Returned'],
+          ['open', 'Not paid'],
+          ['problem', 'Need a look'],
+        ].map(([k, name]) => (
+          <button
+            key={k}
+            className={`btn ${status === k ? 'main' : ''}`}
+            aria-pressed={status === k}
+            onClick={() => setStatus(k)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <label>
+        Search
+        <input
+          type="search"
+          value={text}
+          placeholder="Phone or payment number"
+          onChange={(e) => setText(e.target.value)}
+        />
+      </label>
+      <PaymentList
+        key={`${status} ${find}`}
+        filter={{ status, q: find }}
+        go={go}
+        onChange={q.refetch}
+      />
     </>
   );
 }
@@ -673,6 +972,14 @@ const DID = {
   pack_added: 'Added a pack',
   pack_changed: 'Changed a pack',
   settings: 'Changed settings',
+  payment_paid: 'Payment received',
+  payment_twice: 'Second payment sent back',
+  payment_wrong: 'Wrong amount, no credits given',
+  payment_dispute: 'Customer complained to the bank',
+  payment_refunded: 'Money returned outside this panel',
+  refund_started: 'Refund started',
+  refund_sent: 'Refund sent',
+  refund_failed: 'Refund did not work',
   reel_retry: 'Tried a reel again',
 };
 export function Settings() {
@@ -702,12 +1009,6 @@ export function Settings() {
                 onSave={(features) => save({ ...d, features })}
               />
             </section>
-            <SignupForm
-              key={JSON.stringify(d.signup)}
-              value={d.signup}
-              busy={busy}
-              onSave={(signup) => save({ ...d, signup })}
-            />
           </div>
         )}
       </Load>
