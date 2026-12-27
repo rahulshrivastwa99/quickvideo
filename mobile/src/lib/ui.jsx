@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Animated,
+  BackHandler,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,7 +17,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from './session';
 import { C, F, R, WIDTH } from './theme';
@@ -25,6 +28,53 @@ export const tick = () => {
 export const Icon = ({ name, size = 24, color = C.ink }) => (
   <Ionicons name={name} size={size} color={color} />
 );
+
+/** True when the phone is set to show less movement. */
+export function useStill() {
+  const [still, setStill] = useState(false);
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then(setStill)
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setStill);
+    return () => sub?.remove();
+  }, []);
+  return still;
+}
+
+/** While `on` is true and the screen is in front, Android's back button does this instead of leaving. */
+export function useBack(on, fn) {
+  const now = useRef(fn);
+  const front = useIsFocused();
+  useEffect(() => {
+    now.current = fn;
+  });
+  useEffect(() => {
+    if (!on || !front || Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      now.current();
+      return true;
+    });
+    return () => sub.remove();
+  }, [on, front]);
+}
+
+/** Pull down to load again. The spinner stays until the new data is here. */
+export function usePull(...queries) {
+  const [pulling, setPulling] = useState(false);
+  return (
+    <RefreshControl
+      refreshing={pulling}
+      colors={[C.ink]}
+      tintColor={C.ink}
+      onRefresh={async () => {
+        setPulling(true);
+        await Promise.all(queries.map((q) => q.refetch()));
+        setPulling(false);
+      }}
+    />
+  );
+}
 
 export function T({ big, bold, quiet, size = 18, color, center, style, ...p }) {
   return (
@@ -105,7 +155,7 @@ export function Field({ label, optional, prefix, style, inputStyle, error, ...p 
         ) : null}
         <TextInput
           accessibilityLabel={label}
-          placeholderTextColor="#8A8177"
+          placeholderTextColor={C.hint}
           maxFontSizeMultiplier={1.4}
           {...p}
           onFocus={(e) => {
@@ -116,7 +166,7 @@ export function Field({ label, optional, prefix, style, inputStyle, error, ...p 
             setOn(false);
             p.onBlur?.(e);
           }}
-          style={[s.input, inputStyle]}
+          style={[s.input, !p.value && { fontFamily: F.body }, inputStyle]}
         />
       </View>
       {error ? (
@@ -128,8 +178,11 @@ export function Field({ label, optional, prefix, style, inputStyle, error, ...p 
   );
 }
 
-/** A page with a title, a scrolling middle and one main button that stays in reach of the thumb. */
-export function Page({ title, sub, back, step, footer, children, center, refresh, right }) {
+/**
+ * A page with a title, a scrolling middle and one main button that stays in reach of the thumb.
+ * The back button stays at the top while the middle scrolls. `onBack` replaces going back.
+ */
+export function Page({ title, sub, back, onBack, step, footer, children, center, refresh, right }) {
   const inset = useSafeAreaInsets();
   const { t } = useApp();
   return (
@@ -137,35 +190,41 @@ export function Page({ title, sub, back, step, footer, children, center, refresh
       style={{ flex: 1, backgroundColor: C.white }}
       behavior={Platform.OS === 'web' ? undefined : 'padding'}
     >
+      {back ? (
+        <View style={[s.top, { paddingTop: inset.top + 4 }]}>
+          <Round
+            icon="arrow-back"
+            label={t('back')}
+            onPress={onBack || (() => (router.canGoBack() ? router.back() : router.replace('/')))}
+            style={{ marginLeft: -12 }}
+          />
+          {step ? (
+            <View
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel={`${step} / 3`}
+              style={s.steps}
+            >
+              {[1, 2, 3].map((n) => (
+                <View key={n} style={[s.step, n <= step && { backgroundColor: C.ink }]} />
+              ))}
+            </View>
+          ) : (
+            <View style={{ flex: 1 }} />
+          )}
+          {right}
+        </View>
+      ) : null}
       <ScrollView
+        style={{ flex: 1 }}
         refreshControl={refresh}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           s.page,
-          { paddingTop: inset.top + (back ? 4 : 20) },
+          { paddingTop: back ? 4 : inset.top + 20 },
           center && { flexGrow: 1, justifyContent: 'center' },
         ]}
       >
-        {back ? (
-          <View style={s.top}>
-            <Round
-              icon="arrow-back"
-              label={t('back')}
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-              style={{ marginLeft: -12 }}
-            />
-            {step ? (
-              <View style={s.steps} accessibilityLabel={`${step} / 3`}>
-                {[1, 2, 3].map((n) => (
-                  <View key={n} style={[s.step, n <= step && { backgroundColor: C.ink }]} />
-                ))}
-              </View>
-            ) : (
-              <View style={{ flex: 1 }} />
-            )}
-            {right}
-          </View>
-        ) : null}
         {title ? (
           <T big size={32} accessibilityRole="header">
             {title}
@@ -239,12 +298,57 @@ export function Switch({ label, value, onChange, disabled }) {
   );
 }
 
+/** Rows that belong together, on one soft card. */
+export const Group = ({ title, children }) => (
+  <View style={{ gap: 6 }}>
+    {title ? (
+      <T bold quiet size={17} accessibilityRole="header">
+        {title}
+      </T>
+    ) : null}
+    <View style={s.group}>{children}</View>
+  </View>
+);
+
+/** Two or more short choices side by side. */
+export function Segment({ label, options, value, onChange, style }) {
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[s.segment, style]}>
+      {options.map(([k, name]) => {
+        const on = k === value;
+        return (
+          <Pressable
+            key={k}
+            accessibilityRole="radio"
+            accessibilityLabel={name}
+            accessibilityState={{ checked: on }}
+            onPress={() => {
+              if (on) return;
+              tick();
+              onChange(k);
+            }}
+            style={[s.part, on && { backgroundColor: C.ink }]}
+          >
+            <T bold size={17} color={on ? C.white : C.ink} numberOfLines={1}>
+              {name}
+            </T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+export const LANGS = [
+  ['hi', 'हिंदी'],
+  ['en', 'English'],
+];
+
 export const Row = ({ icon, label, value, onPress, danger }) => (
   <Pressable
     accessibilityRole="button"
     accessibilityLabel={value ? `${label}, ${value}` : label}
     onPress={onPress}
-    style={({ pressed }) => [s.row, pressed && { backgroundColor: C.sand }]}
+    style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]}
   >
     <Icon name={icon} color={danger ? C.red : C.ink} />
     <T bold size={19} color={danger ? C.red : C.ink} style={{ flex: 1 }}>
@@ -257,7 +361,9 @@ export const Row = ({ icon, label, value, onPress, danger }) => (
 
 export function Skeleton({ style }) {
   const a = useRef(new Animated.Value(0.5)).current;
+  const still = useStill();
   useEffect(() => {
+    if (still) return;
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(a, { toValue: 1, duration: 700, useNativeDriver: Platform.OS !== 'web' }),
@@ -266,7 +372,7 @@ export function Skeleton({ style }) {
     );
     loop.start();
     return () => loop.stop();
-  }, [a]);
+  }, [a, still]);
   return (
     <Animated.View
       importantForAccessibility="no-hide-descendants"
@@ -318,6 +424,7 @@ export function Overlays() {
           <Pressable
             onPress={closeToast}
             accessibilityRole="alert"
+            accessibilityLiveRegion="assertive"
             style={[s.toast, toast.kind === 'bad' && { backgroundColor: C.red }]}
           >
             <Icon
@@ -373,7 +480,15 @@ const s = StyleSheet.create({
     paddingBottom: 28,
     gap: 14,
   },
-  top: { flexDirection: 'row', alignItems: 'center', minHeight: 56, gap: 8 },
+  top: {
+    width: '100%',
+    maxWidth: WIDTH,
+    alignSelf: 'center',
+    paddingHorizontal: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   steps: { flex: 1, flexDirection: 'row', gap: 6, paddingRight: 4 },
   step: { flex: 1, height: 6, borderRadius: 3, backgroundColor: C.line },
   footer: {
@@ -419,9 +534,23 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    borderBottomWidth: 1,
-    borderColor: C.line,
     paddingVertical: 8,
+  },
+  group: { backgroundColor: C.sand, borderRadius: 22, paddingHorizontal: 18, paddingVertical: 4 },
+  segment: {
+    flexDirection: 'row',
+    backgroundColor: C.sand,
+    borderRadius: 16,
+    padding: 4,
+    gap: 4,
+  },
+  part: {
+    flexGrow: 1,
+    minHeight: 44,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   track: {
     width: 56,

@@ -6,9 +6,10 @@ import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { keep, upload } from '../../lib/files';
+import { niceNumber } from '../../lib/format';
 import { useApp, useMe } from '../../lib/session';
 import { C } from '../../lib/theme';
-import { Icon, Notice, Page, Row, Skeleton, T } from '../../lib/ui';
+import { Group, Icon, Notice, Page, Row, Skeleton, T } from '../../lib/ui';
 
 function Logo({ shop }) {
   const { t, oops, show } = useApp();
@@ -119,13 +120,13 @@ export default function Shop() {
                 {s.name}
               </T>
               {s.place ? <T numberOfLines={1}>{s.place}</T> : null}
-              {s.whatsapp ? <T numberOfLines={1}>{s.whatsapp}</T> : null}
+              {s.whatsapp ? <T>{niceNumber(s.whatsapp)}</T> : null}
             </View>
             <Icon name="create-outline" size={26} />
           </Pressable>
         </View>
       ))}
-      <View>
+      <Group>
         {shops.length < features.maxShops ? (
           <Row
             icon="add-circle-outline"
@@ -144,7 +145,7 @@ export default function Shop() {
           label={t('settings')}
           onPress={() => router.push('/settings')}
         />
-      </View>
+      </Group>
     </Page>
   );
 }

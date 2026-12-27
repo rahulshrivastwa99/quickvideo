@@ -40,16 +40,16 @@ export async function loadDraft() {
     draft = null;
   }
 }
-export function startDraft(shopId) {
+export function startDraft(shopId, template) {
   clearKept().catch(() => {});
-  draft = { ...fresh(), shopId };
+  draft = { ...fresh(), shopId, ...(template && { template }) };
   save();
   tell();
 }
-/** Changing a file makes it a different reel for the server, so an old half-sent one is never mixed in. */
+/** Changing a file or the shop makes it a different reel for the server, so an old half-sent one is never mixed in. */
 export function changeDraft(part) {
   if (!draft) draft = fresh();
-  const newFiles = 'clip' in part || 'photos' in part;
+  const newFiles = 'clip' in part || 'photos' in part || 'shopId' in part;
   draft = { ...draft, ...part, ...(newFiles && { clientKey: Crypto.randomUUID() }) };
   save();
   tell();

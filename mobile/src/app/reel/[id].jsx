@@ -9,6 +9,7 @@ import { api } from '../../lib/api';
 import { saveReel, shareReel } from '../../lib/files';
 import { pushPossible, registerPush } from '../../lib/push';
 import { isBusy } from '../../lib/ReelCard';
+import { Points } from '../../lib/Points';
 import { useApp, useMe } from '../../lib/session';
 import { StylePick } from '../../lib/StylePick';
 import { C, R } from '../../lib/theme';
@@ -24,6 +25,7 @@ import {
   Switch,
   T,
   tick,
+  useBack,
 } from '../../lib/ui';
 
 const STEPS = ['cut', 'photos', 'captions', 'render', 'verify'];
@@ -32,8 +34,19 @@ function Making({ reel }) {
   const { t } = useApp();
   const listening = reel.status === 'analysing';
   const now = STEPS.indexOf(reel.step);
+  // Before the first step the reel waits its turn, and that waiting is shown as a step of its own.
+  const at = Math.max(0, now);
   return (
-    <Page back center>
+    <Page
+      back
+      center
+      footer={
+        <Button
+          title={t('goHome')}
+          onPress={() => (router.canGoBack() ? router.dismissTo('/') : router.replace('/'))}
+        />
+      }
+    >
       <View style={{ alignItems: 'center', gap: 4 }}>
         <View
           style={{
@@ -66,8 +79,16 @@ function Making({ reel }) {
       {listening ? (
         <ActivityIndicator size="large" color={C.ink} style={{ marginTop: 20 }} />
       ) : (
-        <View style={{ marginTop: 14 }}>
-          {STEPS.map((s, i) => (
+        <View
+          style={{
+            marginTop: 14,
+            backgroundColor: C.sand,
+            borderRadius: 22,
+            paddingHorizontal: 18,
+            paddingVertical: 6,
+          }}
+        >
+          {(now < 0 ? ['wait', ...STEPS] : STEPS).map((s, i) => (
             <View
               key={s}
               style={{
@@ -75,20 +96,18 @@ function Making({ reel }) {
                 alignItems: 'center',
                 gap: 14,
                 minHeight: 54,
-                borderBottomWidth: 1,
-                borderColor: C.line,
               }}
             >
-              {i < now ? (
+              {i < at ? (
                 <Icon name="checkmark-circle" size={32} color={C.green} />
-              ) : i === now ? (
+              ) : i === at ? (
                 <View style={{ width: 32, alignItems: 'center' }}>
                   <ActivityIndicator color={C.ink} />
                 </View>
               ) : (
                 <Icon name="ellipse-outline" size={32} color={C.line} />
               )}
-              <T bold={i === now} size={20} quiet={i > now}>
+              <T bold={i === at} size={20} quiet={i > at}>
                 {t(`s_${s}`)}
               </T>
             </View>
@@ -113,6 +132,7 @@ function Check({ reel, close }) {
   const [busy, setBusy] = useState(false);
   const key = useRef(Crypto.randomUUID());
   const credits = me.data?.user.credits ?? 0;
+  useBack(Boolean(close), () => busy || close());
   const poor = !reel.nextIsFree && credits < 1;
   const make = async () => {
     if (poor) return router.push('/credits');
@@ -142,7 +162,8 @@ function Check({ reel, close }) {
   };
   return (
     <Page
-      back={!close}
+      back
+      onBack={close}
       title={close ? t('change') : t('checkTitle')}
       sub={close ? null : t('checkSub')}
       footer={
@@ -156,7 +177,6 @@ function Check({ reel, close }) {
           <T quiet center size={17}>
             {reel.nextIsFree ? t('costFree') : poor ? t('noCredits') : t('costOne')}
           </T>
-          {close ? <Link title={t('back')} onPress={close} /> : null}
         </>
       }
     >
@@ -174,25 +194,7 @@ function Check({ reel, close }) {
         onChangeText={(v) => setPrice(v.replace(/\D/g, '').replace(/^0+/, '').slice(0, 7))}
         keyboardType="number-pad"
       />
-      <View>
-        <T bold size={17} style={{ marginBottom: 4 }}>
-          {t('points')}
-        </T>
-        <View style={{ gap: 8 }}>
-          {points.map((p, i) =>
-            i === 0 || points[i - 1] || p ? (
-              <Field
-                key={i}
-                accessibilityLabel={`${t('points')} ${i + 1}`}
-                value={p}
-                maxLength={28}
-                placeholder={t('pointHint')}
-                onChangeText={(v) => setPoints(points.map((x, k) => (k === i ? v : x)))}
-              />
-            ) : null,
-          )}
-        </View>
-      </View>
+      <Points value={points} onChange={setPoints} />
       <Field
         label={t('captions')}
         value={text}

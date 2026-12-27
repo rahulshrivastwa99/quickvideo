@@ -7,9 +7,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { changeDraft, useDraft } from '../../lib/draft';
 import { keep } from '../../lib/files';
+import { clock } from '../../lib/format';
 import { useApp, useMe } from '../../lib/session';
 import { C, F, WIDTH } from '../../lib/theme';
-import { Button, Icon, Page, Round, T, tick } from '../../lib/ui';
+import { Button, Icon, Page, Round, T, tick, useBack } from '../../lib/ui';
 
 /** Lines to read. The one to say now is yellow, moving at an easy talking speed. */
 function Prompter({ script, at }) {
@@ -49,6 +50,7 @@ function Prompter({ script, at }) {
 function Review({ uri, again, use, busy }) {
   const { t } = useApp();
   const inset = useSafeAreaInsets();
+  useBack(true, () => busy || again());
   const player = useVideoPlayer({ uri }, (p) => {
     p.loop = true;
     p.play();
@@ -121,6 +123,9 @@ export default function Record() {
     return () => clearTimeout(id);
   }, [count]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Android's back button stops the countdown or the recording first, so nothing is lost by accident.
+  useBack(on || count > 0, () => (on ? camera.current?.stopRecording() : setCount(0)));
+
   if (!d) return <Redirect href="/" />;
 
   const begin = async () => {
@@ -181,7 +186,7 @@ export default function Record() {
     );
   }
   if (clip) return <Review uri={clip} busy={busy} again={() => setClip(null)} use={use} />;
-  const clock = (n) => `0:${String(Math.floor(n)).padStart(2, '0')}`;
+  const late = on && max - at <= 5;
   return (
     <View style={{ flex: 1, backgroundColor: C.ink }}>
       {focused ? (
@@ -212,7 +217,7 @@ export default function Record() {
                   width: 14,
                   height: 14,
                   borderRadius: 7,
-                  backgroundColor: '#FF4B3A',
+                  backgroundColor: C.live,
                   marginRight: 10,
                 }}
               />
@@ -228,9 +233,27 @@ export default function Record() {
             <T color={C.white} style={{ flex: 1 }}>
               {t('readThis')}
             </T>
-            <T bold color={C.white} style={{ fontVariant: ['tabular-nums'] }}>
+            <T bold color={late ? C.yellow : C.white} style={{ fontVariant: ['tabular-nums'] }}>
               {clock(at)} / {clock(max)}
             </T>
+          </View>
+          <View
+            style={{
+              height: 5,
+              borderRadius: 3,
+              marginBottom: 10,
+              overflow: 'hidden',
+              backgroundColor: 'rgba(255,255,255,.25)',
+            }}
+          >
+            <View
+              style={{
+                height: 5,
+                borderRadius: 3,
+                width: `${on ? Math.min(100, (at / max) * 100) : 0}%`,
+                backgroundColor: late ? C.yellow : C.live,
+              }}
+            />
           </View>
           <Prompter script={d.script} at={on ? at : 0} />
         </View>
@@ -283,7 +306,7 @@ export default function Record() {
                 width: on ? 38 : 70,
                 height: on ? 38 : 70,
                 borderRadius: on ? 9 : 35,
-                backgroundColor: on ? '#FF4B3A' : C.yellow,
+                backgroundColor: on ? C.live : C.yellow,
               }}
             />
           </Pressable>

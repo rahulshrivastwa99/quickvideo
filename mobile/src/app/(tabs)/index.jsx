@@ -1,10 +1,13 @@
-import { Pressable, RefreshControl, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { dropDraft, startDraft, useDraft } from '../../lib/draft';
+import { dropDraft, useDraft } from '../../lib/draft';
 import { ReelCard, ReelSkeletons, useReels } from '../../lib/ReelCard';
 import { useApp, useMe } from '../../lib/session';
-import { C } from '../../lib/theme';
-import { Icon, Link, Notice, Page, Skeleton, T, tick } from '../../lib/ui';
+import { PICTURES } from '../../lib/StylePick';
+import { C, R } from '../../lib/theme';
+import { Icon, Link, Notice, Page, Skeleton, T, tick, usePull } from '../../lib/ui';
+import { useNewReel } from '../../lib/useNewReel';
 
 export default function Home() {
   const { t } = useApp();
@@ -13,26 +16,19 @@ export default function Home() {
   const draft = useDraft();
   const list = reels.data?.pages[0].reels.slice(0, 4) || [];
   const shop = me.data?.shops[0];
-  const begin = () => {
+  const allowed = me.data?.features.templates || [];
+  const start = useNewReel();
+  const pull = usePull(me, reels);
+  const begin = (template) => {
     tick();
-    startDraft(shop.id);
-    router.push('/new');
+    start(template);
   };
   const resume = () =>
     router.push(draft.clip ? (draft.photos.length ? '/new/style' : '/new/photos') : '/new');
+  const empty = reels.data && !list.length;
   const old = (me.isError || reels.isError) && (me.data || reels.data);
   return (
-    <Page
-      refresh={
-        <RefreshControl
-          refreshing={false}
-          onRefresh={() => {
-            me.refetch();
-            reels.refetch();
-          }}
-        />
-      }
-    >
+    <Page refresh={pull}>
       <View
         style={{
           flexDirection: 'row',
@@ -86,36 +82,26 @@ export default function Home() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('newReel')}
-        disabled={!shop}
-        onPress={begin}
-        style={({ pressed }) => ({
-          backgroundColor: C.yellow,
-          borderRadius: 28,
-          padding: 24,
-          minHeight: 170,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 18,
-          transform: [{ scale: pressed ? 0.98 : 1 }],
-        })}
+        disabled={!start}
+        onPress={() => begin()}
+        style={({ pressed }) => [s.hero, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}
       >
-        <View
-          style={{
-            width: 82,
-            height: 82,
-            borderRadius: 41,
-            backgroundColor: C.ink,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Icon name="videocam" size={42} color={C.yellow} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <T big size={30} style={{ lineHeight: 36 }}>
-            {t('newReel')}
-          </T>
-          <T size={19}>{t('newReelSub')}</T>
+        <Image
+          source={require('../../../assets/hello.png')}
+          style={s.person}
+          contentFit="contain"
+          contentPosition="bottom"
+        />
+        <View style={s.heroText}>
+          <View style={s.camera}>
+            <Icon name="videocam" size={32} color={C.yellow} />
+          </View>
+          <View>
+            <T big size={29} style={{ lineHeight: 34 }}>
+              {t('newReel')}
+            </T>
+            <T bold>{t('newReelSub')}</T>
+          </View>
         </View>
       </Pressable>
 
@@ -149,8 +135,8 @@ export default function Home() {
           marginTop: 6,
         }}
       >
-        <T big size={24}>
-          {t('myReels')}
+        <T big size={24} accessibilityRole="header" style={{ flexShrink: 1 }}>
+          {t(empty ? 'tryStyle' : 'myReels')}
         </T>
         {list.length ? (
           <Link title={t('seeAll')} onPress={() => router.navigate('/reels')} />
@@ -168,18 +154,57 @@ export default function Home() {
           ) : null,
         )
       ) : reels.isError ? null : (
-        <View
-          style={{ backgroundColor: C.sand, borderRadius: 22, padding: 24, alignItems: 'center' }}
-        >
-          <Icon name="film" size={48} color={C.quiet} />
-          <T bold size={20} center>
-            {t('noReels')}
+        <View style={{ gap: 10 }}>
+          <T quiet style={{ marginTop: -14 }}>
+            {t('tryStyleSub')}
           </T>
-          <T quiet center>
-            {t('noReelsSub')}
-          </T>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            {Object.keys(PICTURES)
+              .filter((k) => allowed.includes(k))
+              .map((k) => (
+                <Pressable
+                  key={k}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('newReel')}, ${t(k)}`}
+                  disabled={!start}
+                  onPress={() => begin(k)}
+                  style={({ pressed }) => ({
+                    flex: 1,
+                    maxWidth: '48%',
+                    opacity: pressed ? 0.8 : 1,
+                  })}
+                >
+                  <Image source={PICTURES[k]} style={s.sample} contentFit="cover" />
+                  <T bold center style={{ marginTop: 4 }}>
+                    {t(k)}
+                  </T>
+                </Pressable>
+              ))}
+          </View>
         </View>
       )}
     </Page>
   );
 }
+
+const s = StyleSheet.create({
+  hero: { backgroundColor: C.yellow, borderRadius: 28, minHeight: 196, overflow: 'hidden' },
+  heroText: {
+    flexGrow: 1,
+    width: '60%',
+    padding: 20,
+    paddingRight: 0,
+    gap: 14,
+    justifyContent: 'space-between',
+  },
+  person: { position: 'absolute', right: 4, bottom: 0, width: '44%', height: 180 },
+  camera: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: C.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sample: { aspectRatio: 9 / 16, borderRadius: R, borderWidth: 1, borderColor: C.line },
+});

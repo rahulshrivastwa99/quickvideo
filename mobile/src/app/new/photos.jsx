@@ -5,9 +5,16 @@ import * as Picker from 'expo-image-picker';
 import { Redirect, router } from 'expo-router';
 import { changeDraft, getDraft, useDraft } from '../../lib/draft';
 import { keep } from '../../lib/files';
+import { toFirst } from '../../lib/format';
 import { useApp, useMe } from '../../lib/session';
 import { C, R } from '../../lib/theme';
-import { Button, Icon, Page, Round, T } from '../../lib/ui';
+import { Button, Icon, Page, Round, T, tick } from '../../lib/ui';
+
+const TIPS = [
+  ['sunny', 'tipLight'],
+  ['cube', 'tipOne'],
+  ['square-outline', 'tipPlain'],
+];
 
 export default function Photos() {
   const { t, oops } = useApp();
@@ -78,6 +85,34 @@ export default function Photos() {
               onPress={() => changeDraft({ photos: d.photos.filter((x) => x !== p) })}
               style={{ position: 'absolute', top: 8, right: 8 }}
             />
+            {d.photos.length < 2 ? null : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={i ? `${t('makeFirst')} ${i + 1}` : t('firstPhoto')}
+                disabled={i === 0}
+                hitSlop={6}
+                onPress={() => {
+                  tick();
+                  changeDraft({ photos: toFirst(d.photos, p) });
+                }}
+                style={{
+                  position: 'absolute',
+                  left: 8,
+                  right: 8,
+                  bottom: 8,
+                  minHeight: 40,
+                  borderRadius: 12,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  paddingHorizontal: 6,
+                  backgroundColor: i ? C.white : C.yellow,
+                }}
+              >
+                <T bold size={16} numberOfLines={1}>
+                  {t(i ? 'makeFirst' : 'firstPhoto')}
+                </T>
+              </Pressable>
+            )}
           </View>
         ))}
         {left > 0 ? (
@@ -111,6 +146,18 @@ export default function Photos() {
           </Pressable>
         ) : null}
       </View>
+      {d.photos.length ? null : (
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
+          {TIPS.map(([icon, k]) => (
+            <View key={k} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+              <Icon name={icon} size={28} />
+              <T center size={16} style={{ lineHeight: 21 }}>
+                {t(k)}
+              </T>
+            </View>
+          ))}
+        </View>
+      )}
     </Page>
   );
 }

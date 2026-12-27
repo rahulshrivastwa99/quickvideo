@@ -13,6 +13,7 @@ Expo SDK 58, React Native 0.88, Expo Router, plain JavaScript.
 | Notifications | `src/lib/push.js` | Fails quietly; the app works without it |
 | Words | `src/lib/words.js` | Every sentence, in Hindi and English |
 | Look | `src/lib/theme.js`, `src/lib/ui.jsx` | Colours, Baloo 2, shared parts |
+| Small sums | `src/lib/format.js` | Time, phone numbers, price for each reel, photo order. No imports, so tests load it alone |
 
 - Server data is kept by TanStack Query. The profile and reel list are saved on the phone for up to 7 days and shown with an "offline" note when there is no internet.
 - **Slow or lost internet:** each reel has a key made on the phone. Sending twice gives the same reel. After a stop, finished files are not sent again. A file that was cut in the middle starts from its own beginning.

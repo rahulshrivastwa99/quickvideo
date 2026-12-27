@@ -13,6 +13,7 @@ Code is JavaScript with JSDoc types.
 - [x] English first, Hindi as a choice
 - [x] Buying credits with Razorpay, refunds, payments in the admin panel (tested with a stand-in, never with real keys)
 - [x] Setup guide and docs
+- [x] App design pass: guided first screen, tap-to-add good points, bigger style preview, photo order, price for each reel
 - [x] Public website (`website`): phone sign in, then the Android download
 
 Left for later: real phone testing, Google Play and Apple billing for store builds, resumable uploads, following faces in wide clips, and a try with real shop recordings.

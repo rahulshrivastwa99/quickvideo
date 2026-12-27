@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
+import { bestPack, perReel } from '../lib/format';
 import { canPay, openPayment, waitForPayment } from '../lib/pay';
 import { useApp } from '../lib/session';
 import { C } from '../lib/theme';
@@ -65,6 +66,7 @@ export default function Credits() {
   };
   const mode = packs.data?.buying;
   const canBuy = canPay && (mode === 'on' || mode === 'test');
+  const best = bestPack(packs.data?.packs);
   const day = (d) =>
     new Date(d).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', {
       day: 'numeric',
@@ -144,7 +146,8 @@ export default function Credits() {
           key={p.id}
           style={{
             borderWidth: 2,
-            borderColor: C.line,
+            borderColor: p.id === best ? C.ink : C.line,
+            backgroundColor: p.id === best ? C.soft : C.white,
             borderRadius: 22,
             padding: 16,
             flexDirection: 'row',
@@ -156,11 +159,22 @@ export default function Credits() {
             <T big size={24}>
               {t('creditsN', { n: p.credits })}
             </T>
-            <T quiet>{p.name}</T>
+            <T quiet={p.id !== best} size={17}>
+              {t('perReel', { n: perReel(p).toLocaleString('en-IN') })}
+            </T>
+            {p.id === best ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Icon name="pricetag" size={16} color={C.green} />
+                <T bold size={16} color={C.green}>
+                  {t('bestPack')}
+                </T>
+              </View>
+            ) : null}
           </View>
           {canBuy ? (
             <Button
               title={`${t('buy')} ₹${p.priceInr.toLocaleString('en-IN')}`}
+              kind={!best || p.id === best ? 'main' : 'plain'}
               busy={busy === p.id}
               disabled={Boolean(busy || pending?.moving)}
               onPress={() => buy(p)}
