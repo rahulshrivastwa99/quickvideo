@@ -11,6 +11,7 @@ Tested on 27 December 2026 in a Linux container, with the free test settings.
 | Sign-in limits, ownership, double taps, refunds, stuck reels, account deletion, admin limits | 12 server tests on real PostgreSQL and Redis | Passed |
 | Prices in Hindi and English, cuts, scenes, page safety | 7 engine tests | Passed |
 | Words in both languages, permissions, store settings | 4 app tests | Passed |
+| Android test build (APK, arm64) | Gradle release build, permissions read from the file | Builds, 43 MB. Not opened on a phone |
 | All three styles, wide clip, long names, big price, no script | Real renders, looked at by eye | Passed |
 
 ## Not tested
