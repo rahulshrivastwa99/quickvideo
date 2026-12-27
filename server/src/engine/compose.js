@@ -464,10 +464,14 @@ function scene(R) {
         pops.push(l);
         y += 165;
       }
-      const name = el('div', 'abs h', `top:${y}px;color:${T.aInk}`, R.shop.name);
-      c.appendChild(name);
-      y += fit(name, 960, 150 * T.scale) * 1.12;
-      pops.push(name);
+      // A long shop name takes two lines instead of shrinking until nobody can read it.
+      const names = R.shop.name.length > 20 ? halves(R.shop.name) : [R.shop.name];
+      for (const part of names) {
+        const name = el('div', 'abs h', `top:${y}px;color:${T.aInk}`, part);
+        c.appendChild(name);
+        y += fit(name, 960, (names.length > 1 ? 112 : 150) * T.scale) * 1.12;
+        pops.push(name);
+      }
       if (R.shop.place) {
         const p = el(
           'div',
@@ -535,7 +539,7 @@ function scene(R) {
       el(
         'div',
         'abs',
-        'z-index:9;left:0;width:1080px;bottom:330px;text-align:center;font-size:34px;font-weight:600;color:#fff;opacity:.85;text-shadow:0 2px 8px #000',
+        'z-index:9;left:0;width:1080px;bottom:330px;text-align:center;font-size:34px;font-weight:600;color:#fff;text-shadow:0 0 6px #000,0 0 14px rgba(0,0,0,.8)',
         R.words.make,
       ),
     );

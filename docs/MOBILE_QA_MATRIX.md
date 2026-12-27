@@ -1,0 +1,30 @@
+# What was tested, and what was not
+
+Tested on 27 December 2026 in a Linux container, with the free test settings.
+
+| Check | How | Result |
+| --- | --- | --- |
+| Sign in, shop, new reel, pick video and photos, style, upload, check, make, watch the finished reel | App in Chromium at 390 x 844, real server, database, queue and engine | Passed |
+| Same screens up to style, then shop, settings, credits | 320 x 640 and 820 x 1180 | Passed, nothing cut off sideways |
+| Camera screen and lines to read | Chromium's pretend camera | Opens. Recording itself not tested |
+| Super admin: wrong and right login, features, credits, pause question, prices, reels, settings | Chromium at 1280 and 360 wide | Passed |
+| Sign-in limits, ownership, double taps, refunds, stuck reels, account deletion, admin limits | 12 server tests on real PostgreSQL and Redis | Passed |
+| Prices in Hindi and English, cuts, scenes, page safety | 7 engine tests | Passed |
+| Words in both languages, permissions, store settings | 4 app tests | Passed |
+| All three styles, wide clip, long names, big price, no script | Real renders, looked at by eye | Passed |
+
+## Not tested
+
+- **Any real phone.** Recording, sharing, saving to the gallery, background use, calls in the middle, keyboards, TalkBack and VoiceOver, battery and heat.
+- **iPhone at all.** It needs a Mac or Expo's cloud build. HDR recordings from iPhones may look pale and need a check.
+- **Real services:** MSG91, Sarvam, Gemini, R2, Expo push, Turnstile. The code follows their documents, but no key was available.
+- **Real shop recordings:** noise, several people, dialects. The test voice was made by a computer.
+- Many customers at the same time.
+
+## Try these first on a phone
+
+1. Record 15 seconds, take a call in the middle, record again.
+2. Turn off the internet while sending, turn it on, press "फिर कोशिश करो".
+3. Close the app while the reel is being made, open it after three minutes.
+4. Share to WhatsApp and Instagram, save to the gallery.
+5. Set the phone's text to the largest size and go through every screen.
