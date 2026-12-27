@@ -17,7 +17,7 @@
 
 ### फिर ये चलाएँ
 
-`quick-video` फ़ोल्डर में:
+repo के मुख्य फ़ोल्डर में:
 
 ```bash
 docker compose up -d
@@ -93,7 +93,7 @@ npm run dev
 
 ## 3. असली ग्राहकों के लिए
 
-हर key **`quick-video/.env`** में जाती है। `.env` को कभी Git में मत डालिए, और keys चैट में मत भेजिए।
+हर key **`.env`** में जाती है। `.env` को कभी Git में मत डालिए, और keys चैट में मत भेजिए।
 
 ### ज़रूरी, इसी क्रम में
 
@@ -148,7 +148,7 @@ https://dash.cloudflare.com में Turnstile से दो keys मिलत�
 ```bash
 sudo apt update && sudo apt install -y ffmpeg git redis-server postgresql
 # Node.js 22 और Google Chrome उनकी अपनी साइट के तरीके से
-cd quick-video/admin && npm ci && npm run build
+cd admin && npm ci && npm run build
 cd ../server && npm ci && npm run setup && npm run migrate
 sudo npm i -g pm2
 pm2 start src/api.js --name qv-api

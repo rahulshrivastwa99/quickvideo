@@ -13,7 +13,7 @@ A shopkeeper talks for 15 seconds, adds a few product photos, and gets a finishe
 
 **Start here: [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md)**
 
-This folder does not depend on anything outside it, so it can be moved to a repository of its own.
+This repository holds everything the product needs.
 
 ## Quick start
 
@@ -51,7 +51,7 @@ cd server && npm run flow -- clip.mp4 photo.jpg  # acts like the app, from login
 cd mobile && npm test
 ```
 
-The code is JavaScript with types in comments on purpose: the project this folder lives in type-checks every `.ts` and `.tsx` file it finds.
+The code is JavaScript with types in comments, checked by `npm run typecheck` in `server/`.
 
 ## Licences
 
